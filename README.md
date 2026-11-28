@@ -166,6 +166,8 @@ connections to Cloudflare addresses after about 16 KB.
   template sets both to 0.
 - **`domainStrategy: IPIfNonMatch`** resolves every domain for the rules and pins a single CPU. The template uses
   `AsIs`.
+- **IPv6 first.** Hoster IPv6 can answer ping yet take a second per TCP connect (seen on Aeza), and a direct
+  outbound that races IPv6 first then delays every new connection. The template's `direct` uses `UseIPv4v6`.
 - **Mux** breaks Vision. XHTTP's `xmux` is a different thing and needs `hKeepAlivePeriod` above 0.
 - **Restarting x-ui** drops every connection.
 
