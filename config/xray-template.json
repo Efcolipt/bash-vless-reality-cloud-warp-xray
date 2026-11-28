@@ -47,8 +47,7 @@
       },
       "streamSettings": {
         "sockopt": {
-          "domainStrategy": "UseIP",
-          "happyEyeballs": { "interleave": 1, "maxConcurrentTry": 4, "prioritizeIPv6": true, "tryDelayMs": 250 },
+          "domainStrategy": "UseIPv4v6",
           "tcpFastOpen": true,
           "tcpKeepAliveIdle": 60,
           "tcpKeepAliveInterval": 15,
