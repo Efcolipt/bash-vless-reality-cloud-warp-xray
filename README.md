@@ -37,16 +37,15 @@ stop working; the new access line is printed at once and kept in `/root/vpn-ssh.
 The install runs as a systemd unit and the terminal only follows `/root/vpn-install.log`, so a dropped SSH session
 does not stop it: read the log from the hoster's console or after logging in again.
 
-Optional variables, set before the command (`HYSTERIA_BANDWIDTH=12500000 /opt/vpn/install.sh node …`):
+Optional variables, set before the command (`COUNTRY=ir /opt/vpn/install.sh node …`):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HYSTERIA_BANDWIDTH` | `125000000` (1 Gbit/s) | Hysteria2 brutal sends at exactly this rate in bytes per second: set the server's real bandwidth. |
-| `XRAY_VERSION` | `v26.11.9` | Xray core the panel runs. |
+| `XRAY_VERSION` | `v26.6.27` | Xray core the panel runs. From 26.9.8 it refuses clients whose hello has no ML-KEM key share (see [Clients](#clients)). |
 | `XUI_ACME_EMAIL` | none | Email for Let's Encrypt notices. |
 | `SSH_USER`, `SSH_PORT` | random | The new SSH user and port, so you know them before the session that started the install drops. |
 | `HEAD_IP` | none | The head's IP: the node's panel answers only it, and the subscription port stays closed. |
-| `COUNTRY` | `ru` | The users' country code: its sites leave a bridge directly and a node through WARP. |
+| `COUNTRY` | `ru` | The users' country code: its sites leave a bridge directly and a node through WARP; what it blocks (`<code>-blocked` in the panel's `geosite_<CODE>.dat` / `geoip_<CODE>.dat`, shipped for RU) and Telegram always leave abroad. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | A bridge probes its exit every 5 minutes and tells this chat when the exit stops or starts answering. |
 
 ## What a node gets
@@ -55,7 +54,7 @@ Optional variables, set before the command (`HYSTERIA_BANDWIDTH=12500000 /opt/vp
 |---|---|
 | 443/tcp | VLESS + REALITY + Vision, the fastest profile. |
 | 11849/tcp | VLESS + XHTTP + REALITY, for networks that cut long TCP sessions. |
-| 11274/udp, 20000–50000/udp | Hysteria2 with salamander obfuscation; clients hop over the range. |
+| 11274/udp, 20000–50000/udp | Hysteria2 with salamander obfuscation and BBR; clients hop over the range. |
 | random/tcp | 3x-ui panel, HTTPS. |
 | 2096/tcp | Subscription, HTTPS. |
 | 80/tcp | Let's Encrypt renewals. |
@@ -66,7 +65,8 @@ and 2096 is closed; without it the panel answers everyone, so set it on an exit.
 renewals.
 
 - **Self-steal REALITY.** REALITY borrows the TLS handshake of the server's own site: Caddy serves a decoy page on
-  127.0.0.1 with the domain's certificate, for any SNI. Clients send the server's domain as SNI, it resolves to this
+  127.0.0.1 with the domain's certificate, for any SNI, over HTTP/1.1 and HTTP/2 only (HTTP/3 would advertise a UDP
+  port that is closed from outside). Clients send the server's domain as SNI, it resolves to this
   server, and a prober that is not a client gets the decoy site.
 - **One client, three profiles.** All inbounds share the client `admin` and one subscription; the subscription
   hands out the server's IP, not its domain.
@@ -77,8 +77,9 @@ renewals.
   tunnel), Incy as an autorouting profile, Clash/Mihomo inside the YAML, JSON subscriptions embedded.
 - **Routing on the server**, in order: private addresses and BitTorrent blocked; `anthropic.com`, `claude.ai`,
   `statsig.com`, `sentry.io`, `githubusercontent.com` direct (before the ad filter, which contains
-  `statsig.anthropic.com`); ads blocked; OpenAI through Cloudflare WARP, because it refuses many hosting
-  addresses; the sites of the users' country (`COUNTRY`) through WARP, because many of them refuse foreign
+  `statsig.anthropic.com`); ads blocked, plus the country's own ad list; OpenAI through Cloudflare WARP, because
+  it refuses many hosting addresses; what the users' country blocks (`<code>-blocked`) and Telegram direct, never
+  through WARP; the sites of the users' country (`COUNTRY`) through WARP, because many of them refuse foreign
   hosting addresses. Spotify, Reddit, NVIDIA and others stay direct: through WARP they time out or stall.
   WARP dials Cloudflare's IPv4 endpoint: by name the core can pick the AAAA, which never answers.
 - **System.** Packages and the kernel upgraded first (the summary asks for a reboot when the kernel changed), BBR
@@ -102,8 +103,8 @@ The head's address is in every user's subscription link, so keep it off the serv
 
 Some providers block the address of a foreign server for their subscribers within days. A bridge is a node in the
 users' own country: users connect to its domestic address, the country's sites (`geosite:category-<COUNTRY>`,
-`geoip:<COUNTRY>`) leave from it directly and see a local address, and everything else goes on to the exit node
-over VLESS REALITY. The exit keeps its own routing (WARP, exceptions). Set `COUNTRY` to a code that has both lists
+`geoip:<COUNTRY>`) leave from it directly and see a local address, and everything else, including what the
+country blocks and Telegram, goes on to the exit node over VLESS REALITY. The exit keeps its own routing (WARP, exceptions). Set `COUNTRY` to a code that has both lists
 in the geodata (`ru`, `ir`, …).
 
 Providers block by address, whatever the SNI, and an address that carries many users' traffic goes first. So the
@@ -124,29 +125,34 @@ every 5 minutes and writes to that chat when the exit stops or starts answering.
 
 ## Clients
 
-Since Xray 26.9.8, REALITY refuses a ClientHello without an X25519MLKEM768 key share
-([XTLS/Xray-core#7259](https://github.com/XTLS/Xray-core/issues/7259)): clients need a current core and the
-`chrome` fingerprint. The failure looks like `reality verification failed` or `received real certificate` on the
-client, and the server logs nothing.
+Nodes pin Xray v26.6.27. From 26.9.8 REALITY refuses a ClientHello without an X25519MLKEM768 key share
+([XTLS/Xray-core#7259](https://github.com/XTLS/Xray-core/issues/7259)), and some clients still send one: in
+December 2026 half the hellos on a node came from one address without it. The failure looks like
+`reality verification failed` or `received real certificate` on the client, and the server logs nothing. Before
+raising `XRAY_VERSION`, count the hellos without the key share on a live node.
+
+Subscriptions carry the `firefox` fingerprint: `chrome` on cores before 26.11.9 is Chrome 133, which TSPU freezes
+above about three parallel connections ([XTLS/Xray-core#7131](https://github.com/XTLS/Xray-core/issues/7131)).
 
 - **Happ**, **v2rayNG**: current versions work with all three profiles.
-- **Throne**: 1.4.5 or newer — 1.4.2 and older run a sing-box fork that strips X25519MLKEM768 whatever the
-  fingerprint. In **Preset Settings → TLS → Default Fingerprint** choose `chrome` (Throne's own fingerprint
+- **Throne**: in **Preset Settings → TLS → Default Fingerprint** choose `firefox` (Throne's own fingerprint
   overrides the subscription); turn the DNS cache on (optimistic, persistent); MTU 1400; mux off; log level warn.
   Throne updates have reset these settings before.
-- **Hiddify, NekoBox, Karing, sing-box**: sing-box 1.14.5 / 1.15.0-alpha.14 or newer (sing-box stripped the key
-  share until 14.11.2026). Until then they keep Hysteria2, which is not REALITY.
-- **mihomo**: `support-x25519mlkem768: true` under `reality-opts`.
+- **Hiddify, NekoBox, Karing, sing-box, mihomo**: work with v26.6.27. On a core from 26.9.8 they need sing-box
+  1.14.5 / 1.15.0-alpha.14 (sing-box stripped the key share until 14.11.2026) or, in mihomo,
+  `support-x25519mlkem768: true` under `reality-opts`.
 
 ## When users cannot connect
 
-**Check the Xray version first.** A panel update replaces the core with the newest one. Set it back in the
-panel: **Overview → Xray → change version**.
+**Check the Xray version first.** A panel update replaces the core with the newest one. Set it back to
+`XRAY_VERSION` in the panel: **Overview → Xray → change version**.
 
 **Then check whether the IP is blocked.** In Russia blocks hit addresses, not protocols: a blocked IP does not
-answer even the TCP handshake from the affected provider, so changing SNI, protocol or port does not help. Signs:
-the node answers from abroad and other users stay connected, while every connection from the affected network
-times out. Then:
+answer even the TCP handshake from the affected provider, or it takes the handshake and the first segment of the
+ClientHello and nothing after it ([XTLS/Xray-core#7598](https://github.com/XTLS/Xray-core/discussions/7598)). So
+changing SNI, protocol, fingerprint or port does not help. Signs: the node answers from abroad and other users stay
+connected, while every connection from the affected network times out; on the node `ss -ti` shows their
+connections with `bytes_received` equal to one MSS and nothing sent back. Then:
 
 1. Get a new IP from the hoster, from another /24: whole subnets get blocked.
 2. Point the domain's A record at it.
