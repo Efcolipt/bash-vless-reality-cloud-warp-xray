@@ -16,11 +16,11 @@ source "$root/lib/decoy.sh"
 source "$root/lib/monitor.sh"
 
 xui_version=v3.11.0
-xray_version="${XRAY_VERSION:-v26.11.9}"
-# Brutal sends at exactly this rate (bytes per second): set the server's real bandwidth.
-hysteria_bandwidth="${HYSTERIA_BANDWIDTH:-125000000}"
+# From 26.9.8 REALITY refuses a ClientHello without an X25519MLKEM768 key share, which clients on older cores
+# still send (XTLS/Xray-core#7259).
+xray_version="${XRAY_VERSION:-v26.6.27}"
 # The users' country: its geosite:category-<code> and geoip:<code> sites leave a bridge directly and a node
-# through WARP.
+# through WARP; what the country blocks (its <code>-blocked lists) and Telegram always leave abroad.
 country="${COUNTRY:-ru}"
 reality_port=443
 xhttp_port=11849
@@ -40,7 +40,7 @@ if [[ -z "${INVOCATION_ID:-}" && "${1:-}" =~ ^(node|exit|bridge|head)$ ]]; then
   # --wait returns when the unit ends, with its result; a dropped session leaves the unit running. tail --pid
   # prints the log to its last line and stops once the waiting client is gone.
   systemd-run --quiet --wait --unit "$unit" \
-    --setenv=XRAY_VERSION="$xray_version" --setenv=HYSTERIA_BANDWIDTH="$hysteria_bandwidth" \
+    --setenv=XRAY_VERSION="$xray_version" \
     --setenv=XUI_ACME_EMAIL="${XUI_ACME_EMAIL:-}" --setenv=SSH_USER="${SSH_USER:-}" --setenv=SSH_PORT="${SSH_PORT:-}" \
     --setenv=HEAD_IP="${HEAD_IP:-}" --setenv=COUNTRY="$country" \
     --setenv=TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}" --setenv=TELEGRAM_CHAT_ID="${TELEGRAM_CHAT_ID:-}" \

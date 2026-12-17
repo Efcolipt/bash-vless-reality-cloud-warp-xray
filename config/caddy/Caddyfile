@@ -1,5 +1,9 @@
 {
 	auto_https off
+	# No HTTP/3: its Alt-Svc header would advertise a UDP port that is closed from outside, an anomaly scanners score.
+	servers {
+		protocols h1 h2
+	}
 }
 
 https://:@PORT@ {

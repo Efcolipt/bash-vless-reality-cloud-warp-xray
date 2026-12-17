@@ -81,15 +81,26 @@ configure_xray() {
   }' <<<"$warp")"
   # The users' own sites go through WARP: many of them refuse foreign hosting addresses.
   api POST xray/update --data-urlencode "xraySetting=$(jq -c --argjson warp "$warp_outbound" \
-    --argjson country_rules "$(country_rules warp)" '.outbounds += [$warp] | .routing.rules += $country_rules' \
+    --argjson country_rules "$(country_rules warp direct)" '.outbounds += [$warp] | .routing.rules += $country_rules' \
     "$root/config/xray-template.json")" >/dev/null
 }
 
-# country_rules <outbound tag>: routing rules that send the sites of $country to that outbound.
+# country_rules <outbound for the country's sites> <outbound for what the country blocks>: routing rules for
+# $country. Its blocklists come from the panel's geosite_<CODE>.dat and geoip_<CODE>.dat (3x-ui ships
+# runetfreedom's for RU) and join only when those files carry a "<code>-blocked" category: Xray refuses to start
+# on a missing one. Blocked sites and Telegram never go through WARP or a domestic bridge, which the country cuts.
 country_rules() {
-  jq -nc --arg country "$country" --arg outbound "$1" '[
-    { type: "field", domain: ["geosite:category-" + $country], outboundTag: $outbound },
-    { type: "field", ip: ["geoip:" + $country], outboundTag: $outbound }
+  local own="$1" away="$2" code="${country^^}" geodata=/usr/local/x-ui/bin site="" ip="" ads=""
+  # The files keep category names upper-case; Xray matches them in any case.
+  grep -aqis -- "$country-blocked" "$geodata/geosite_$code.dat" && site="ext:geosite_$code.dat:$country-blocked"
+  grep -aqis -- "$country-blocked" "$geodata/geoip_$code.dat" && ip="ext:geoip_$code.dat:$country-blocked"
+  grep -aqis -- "category-ads-all" "$geodata/geosite_$code.dat" && ads="ext:geosite_$code.dat:category-ads-all"
+  jq -nc --arg country "$country" --arg own "$own" --arg away "$away" --arg site "$site" --arg ip "$ip" --arg ads "$ads" '[
+    (if $ads != "" then { type: "field", domain: [$ads], outboundTag: "blocked" } else empty end),
+    { type: "field", ip: ([$ip | select(. != "")] + ["geoip:telegram"]), outboundTag: $away },
+    (if $site != "" then { type: "field", domain: [$site], outboundTag: $away } else empty end),
+    { type: "field", domain: ["geosite:category-" + $country], outboundTag: $own },
+    { type: "field", ip: ["geoip:" + $country], outboundTag: $own }
   ]'
 }
 
@@ -118,7 +129,7 @@ configure_bridge() {
       security: "reality",
       realitySettings: {
         serverName: $server_name,
-        fingerprint: (if $fingerprint == "" then "chrome" else $fingerprint end),
+        fingerprint: (if $fingerprint == "" then "firefox" else $fingerprint end),
         publicKey: $public_key,
         shortId: $short_id,
         spiderX: "/"
@@ -126,7 +137,7 @@ configure_bridge() {
     }
   }')"
   api POST xray/update --data-urlencode "xraySetting=$(jq -c --argjson exit "$exit_outbound" \
-    --argjson country_rules "$(country_rules direct)" '
+    --argjson country_rules "$(country_rules direct exit)" '
     .outbounds = [$exit] + .outbounds
     | .routing.rules = [
         .routing.rules[]
@@ -154,6 +165,8 @@ add_inbounds() {
   }
 
   # Self-steal: the handshake comes from our own decoy site, so the SNI is our domain and resolves here.
+  # firefox: "chrome" on cores before 26.11.9 is Chrome 133, which TSPU freezes above ~3 parallel connections
+  # (XTLS/Xray-core#7131).
   reality_settings() {
     api GET server/getNewX25519Cert | jq -c --arg domain "$domain" --arg target "127.0.0.1:$decoy_port" \
       --arg short_id "$(openssl rand -hex 8)" '{
@@ -163,7 +176,7 @@ add_inbounds() {
       serverNames: [$domain],
       privateKey: .privateKey,
       shortIds: [$short_id],
-      settings: { publicKey: .publicKey, fingerprint: "chrome", serverName: "", spiderX: "/" }
+      settings: { publicKey: .publicKey, fingerprint: "firefox", serverName: "", spiderX: "/" }
     }'
   }
 
@@ -220,9 +233,10 @@ add_inbounds() {
     }
   }' | add_inbound
 
-  # Brutal sends at exactly hysteria_bandwidth bytes per second; udpHop advertises the hop range in links.
+  # BBR: Brutal beats it only above ~20 % loss, keeps its rate when a shared port fills and so floods it, and its
+  # flat rate is easy to spot. udpHop advertises the hop range in links.
   jq -nc --argjson client "$(inbound_client '')" --argjson port "$hysteria_port" --arg domain "$domain" \
-    --arg certificate_dir "$certificate_dir" --arg bandwidth "$hysteria_bandwidth" --arg hop_ports "$hysteria_hop_ports" \
+    --arg certificate_dir "$certificate_dir" --arg hop_ports "$hysteria_hop_ports" \
     --arg obfs "$(openssl rand -hex 16)" '{
     remark: "HY2",
     port: $port,
@@ -245,14 +259,12 @@ add_inbounds() {
           usage: "encipherment",
           buildChain: false
         }],
-        settings: { fingerprint: "chrome" }
+        settings: { fingerprint: "firefox" }
       },
       finalmask: {
         udp: [{ type: "salamander", settings: { password: $obfs } }],
         quicParams: {
-          congestion: "brutal",
-          brutalUp: $bandwidth,
-          brutalDown: $bandwidth,
+          congestion: "bbr",
           udpHop: { ports: $hop_ports, interval: "5-10" },
           initStreamReceiveWindow: 8388608,
           maxStreamReceiveWindow: 8388608,
