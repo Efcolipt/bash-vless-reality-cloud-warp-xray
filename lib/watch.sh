@@ -4,9 +4,9 @@
 # table. Messages go through the invite bot to the panel's Telegram admins, who must have pressed Start there.
 
 watch_state=/var/lib/vpn-watch/exits
-# Fixed networks, so an hour compares with the last one: MGTS, Quantum, Beeline, MTS, Rostelecom, Dom.ru in St
-# Petersburg. Globalping has no probes on mobile networks.
-watch_networks='["AS25513","AS12418","AS3216","AS8359","AS12389","AS41733"]'
+# Fixed home networks by ASN, with the name the messages use, so an hour compares with the last one. Globalping has
+# no probes on mobile networks.
+watch_networks='{"25513":"МГТС","12418":"Quantum","3216":"Билайн","8359":"МТС","12389":"Ростелеком","41733":"Дом.ру"}'
 watch_register=https://github.com/runetfreedom/russia-blocked-geosite/releases/latest/download/ru-blocked.txt
 
 # install_watch: the hourly exit check and the morning report as timers.
@@ -29,31 +29,30 @@ check_exits() {
   measure_exits "$exits" || return 0
   [[ ! -s "$watch_state" ]] || previous="$(<"$watch_state")"
   [[ "$exits_state" != "$previous" ]] || return 0
-  tell_admins "$exits_text" || return 0
+  tell_admins "🔔 <b>VPN изменился</b>"$'\n'"$exits_text" || return 0
   install -D -m 600 /dev/null "$watch_state"
   printf '%s' "$exits_state" >"$watch_state"
 }
 
-# measure_exits <exits>: reaches every exit of shared_exits; sets exits_text for people, exits_hosters (the exits'
-# Red Atlas hoster IDs) and exits_state: the names of the closed networks and Red Atlas's verdict, without probe counts
-# or timings, so an hour compares with the last one by what changed for users.
+# measure_exits <exits>: reaches every exit of shared_exits; sets exits_text, one line per exit for the admins,
+# exits_hosters (the exits' Red Atlas hoster IDs) and exits_state: the closed networks and Red Atlas's verdict, without
+# timings, so an hour compares with the last one by what changed for users.
 measure_exits() {
-  local exit address node result closed atlas status
+  local exit address node result atlas closed
   exits_state="" exits_text="" exits_hosters=""
   while read -r exit; do
     address="$(jq -r .address <<<"$exit")" node="$(jq -r .node <<<"$exit")"
     result="$(reach_from_russia "$address")" || return
     atlas="$(curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$address" | jq -c '.subnet // {}')" || return
-    status="$(jq -r '.status // "unknown"' <<<"$atlas")"
-    closed="$(jq -r '.networks | map(select(.ok == 0) | "\(.network) (0/\(.total))") | join(", ")' <<<"$result")"
-    exits_state+="$node: $(jq -r '.networks | map(select(.ok == 0) | .network) | join(", ")' <<<"$result"); $status. "
+    closed="$(jq -r '.closed | join(", ")' <<<"$result")"
+    exits_state+="$node: $closed; $(jq -r '.status // "unknown"' <<<"$atlas"). "
     exits_hosters+="$(jq -r '.hoster_id // empty' <<<"$atlas") "
-    if [[ -z "$closed" ]]; then
-      exits_text+="🟢 $node ($address): открывается из всех $(jq '.networks | length' <<<"$result") сетей"
-    else
-      exits_text+="🔴 $node ($address): не открывается из $closed"
-    fi
-    exits_text+="$(jq -r 'if .ms then ", ответ из РФ ~\(.ms) мс" else "" end' <<<"$result"), Red Atlas: $status"$'\n'
+    # Red Atlas is named only when its verdict on the subnet is not "open".
+    exits_text+="$(jq -nr --arg node "$node" --arg closed "$closed" --argjson result "$result" --argjson atlas "$atlas" '
+      (if $closed == "" then "🟢 <b>\($node)</b>" else "🔴 <b>\($node)</b> · закрыт: \($closed)" end)
+      + (if $result.ms then " · ~\($result.ms) мс" else "" end)
+      + ({partial: "не из всех сетей", mixed: "часть адресов закрыта", blocked: "заблокирован", down: "не работает"}
+        [$atlas.status // ""] | if . then " · Red Atlas: " + . else "" end)')"$'\n'
   done < <(jq -c '.[]' <<<"$1")
 }
 
@@ -66,13 +65,13 @@ shared_exits() {
     | group_by(.address) | map({address: .[0].address, node: .[0].node, domains: (map(.domains[]) | unique)})'
 }
 
-# reach_from_russia <address>: HTTPS to the exit's port 443 from the fixed networks; per network, probes that got an
-# answer and probes asked, and the median time to the whole answer. The 1.8 KB request takes two segments, like a
-# client's hybrid ClientHello, which some providers cut after the first (XTLS/Xray-core#7598).
+# reach_from_russia <address>: HTTPS to the exit's port 443 from the fixed networks; the networks where no probe got
+# an answer, by name, and the median time to the whole answer. The 1.8 KB request takes two segments, like a client's
+# hybrid ClientHello, which some providers cut after the first (XTLS/Xray-core#7598).
 reach_from_russia() {
   local id result
   id="$(jq -nc --arg target "$1" --argjson networks "$watch_networks" '{
-    type: "http", target: $target, locations: ($networks | map({magic: ., limit: 2})),
+    type: "http", target: $target, locations: ($networks | keys | map({magic: ("AS" + .), limit: 2})),
     measurementOptions: { protocol: "HTTPS", port: 443, request: { method: "GET", path: ("/" + "a" * 1800) } }
   }' | curl -fsS -m 30 -H 'Content-Type: application/json' --data-binary @- https://api.globalping.io/v1/measurements |
     jq -r .id)" || return
@@ -81,9 +80,9 @@ reach_from_russia() {
     [[ "$(jq -r .status <<<"$result")" == in-progress ]] || break
     sleep 3
   done
-  jq -c '{
-    networks: ([.results[] | {network: .probe.network, ok: (.result.status == "finished")}] | group_by(.network)
-      | map({network: .[0].network, ok: (map(select(.ok)) | length), total: length})),
+  jq -c --argjson networks "$watch_networks" '{
+    closed: ([.results[] | {asn: (.probe.asn | tostring), ok: (.result.status == "finished")}] | group_by(.asn)
+      | map(select(all(.[]; .ok | not)) | $networks[.[0].asn] // ("AS" + .[0].asn))),
     ms: ([.results[] | .result.timings.total // empty] | sort | if length > 0 then .[length / 2 | floor] else null end)
   }' <<<"$result"
 }
@@ -93,12 +92,12 @@ reach_from_russia() {
 report() {
   local exits register listed="" domain mobile table
   exits="$(shared_exits)" || exits="[]"
-  measure_exits "$exits" || exits_text="Панель, Globalping или Red Atlas не ответили, замер в следующий час."$'\n'
+  measure_exits "$exits" || exits_text="❔ замер не прошёл (панель, Globalping или Red Atlas), повторю через час"$'\n'
   # Globalping has no mobile probes; Red Atlas tries each hoster's addresses from mobile networks for the 16 KB cut.
   mobile="$(curl -fsS -m 60 https://atlas.redline.ac/api/v1/hosters | jq -r --arg ids "$exits_hosters" '
     ($ids | split(" ") | map(select(. != ""))) as $ids
-    | .hosters[] | select(.id | IN($ids[])) | "\(.name): \(if (.cut.red // "") != "" then .cut.red else .cut.calm end)"')" ||
-    mobile="Red Atlas не ответил."
+    | [.hosters[] | select(.id | IN($ids[])) | (if .cut.has_cut then "⚠️ " else "✅ " end) + .name] | join("  ")')" ||
+    mobile="❔ Red Atlas не ответил"
   # The register blocks a domain and every name under it, and an exit's domain is the SNI of every handshake.
   if register="$(curl -fsSL -m 120 "$watch_register")"; then
     for domain in $(jq -r '.[].domains[]' <<<"$exits"); do
@@ -107,13 +106,14 @@ report() {
         domain="${domain#*.}"
       done
     done
+    listed="${listed:+⚠️ в реестре:$listed}"
   else
-    listed=" список runetfreedom не скачался"
+    listed="❔ список не скачался"
   fi
   table="$(git -C "$root" remote get-url origin)"
   table="${table%.git}/blob/hosters/hosters.md"
-  tell_admins "$(printf 'Сводка по серверам:\n%s\nМобильные сети (Red Atlas по хостеру):\n%s\n\nРеестр РКН: %s\nХостеры NL/DE на сегодня: %s' \
-    "$exits_text" "$mobile" "${listed:-домены выходов не заблокированы}" "$table")"
+  tell_admins "$(printf '☀️ <b>Сводка VPN</b>\n%s📱 Мобильные: %s\n🛡 РКН: %s\n📊 <a href="%s">Хостеры NL/DE</a>' \
+    "$exits_text" "$mobile" "${listed:-✅ чисто}" "$table")"
 }
 
 # tell_admins <text>: the message to every admin of the panel's Telegram bot through the invite bot; fails only when no
@@ -122,7 +122,7 @@ report() {
 tell_admins() {
   local admin sent=1
   for admin in $(api POST setting/all | jq -r '.tgBotChatId // "" | split(",")[] | split(":")[0] | gsub(" "; "")'); do
-    reply "$admin" "$1" && sent=0
+    reply "$admin" "$1" --data-urlencode parse_mode=HTML && sent=0
   done
   return "$sent"
 }
