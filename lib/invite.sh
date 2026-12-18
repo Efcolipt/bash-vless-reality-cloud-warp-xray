@@ -7,7 +7,13 @@ invite_env=/etc/vpn-invite-bot.env
 invite_label="Моя подписка"
 invite_help="Этот бот выдаёт личную подписку VPN по ссылке-приглашению. Попроси ссылку у того, кто тебя подключает."
 invite_panel_down="Сервер сейчас не отвечает, попробуй через пару минут."
-invite_howto="Открой ссылку: там QR-код и кнопки, чтобы добавить подписку в Happ или другое приложение. Подписка только твоя, никому её не пересылай. Потеряешь — нажми «$invite_label»."
+invite_howto="Как подключить:
+1. Установи Happ, если его ещё нет.
+2. Открой ссылку выше и в блоке «Добавить в приложение» нажми «Happ» — подписка добавится сама. На компьютере скопируй ссылку и добавь её в Happ как подписку.
+3. В Happ выбери эту подписку и включи VPN.
+4. Старую общую подписку удали.
+
+Подписка только твоя, никому её не пересылай. Потеряешь — нажми «$invite_label»."
 invite_button="{\"keyboard\":[[{\"text\":\"$invite_label\"}]],\"resize_keyboard\":true,\"is_persistent\":true}"
 
 # install_invite_bot <inbound ids>: the bot as a service with a new code; INVITE_BOT_TOKEN is BotFather's token.
