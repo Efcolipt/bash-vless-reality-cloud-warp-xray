@@ -91,13 +91,25 @@ renewals.
 
 ## Several nodes behind a head
 
-1. Install the head with the command above.
-2. On the head: **Nodes → Add**, with the node's panel address `XUI_ACCESS_URL` and its API token
-   `XUI_API_TOKEN`, both from `/etc/x-ui/install-result.env` on the node.
-3. Manage clients and the nodes' inbounds on the head from then on: the head keeps its own copy of each inbound,
-   and an edit made on the node never reaches the subscription.
+The people's clients form the client group `users`: every member is on every shared inbound, and those inbounds are
+read from the panel each time (the ones all members are on), never written down.
 
+1. Install the head with the command above, and the node with `HEAD_IP` set to the head's address.
+2. Join the node from your machine:
+   `ssh <node> sudo cat /etc/x-ui/install-result.env | ssh <head> sudo /opt/vpn/install.sh join-node`
+   The head adds the node, its inbounds hand out the node's IP and come first in every subscription, the group's
+   clients are attached (which restarts only the new node's core), and the installer's `admin` client goes.
+3. Manage clients and inbounds on the head from then on: the head keeps its own copy of each inbound, and an edit
+   made on the node never reaches the subscription.
+4. A node that leaves: `install.sh drop-node <name>` on the head deletes its inbounds there and the node itself.
+   Clients keep their other inbounds; the server is the hoster's to delete.
+
+An exit of a [bridge](#bridge) serves only its bridge, so it is added by hand (**Nodes → Add**) and keeps `admin`.
 The head's address is in every user's subscription link, so keep it off the servers that carry traffic.
+
+Commands on the head reach the panel through `XUI_ACCESS_URL` and `XUI_API_TOKEN` in
+`/etc/x-ui/install-result.env`; a head installed without this repo needs that file with an `admin` token
+(`x-ui setting -getApiToken -tokenName repo -tokenScope admin`).
 
 ## Personal subscriptions through Telegram
 
@@ -107,20 +119,30 @@ subscription link, whose page holds the QR code and one-tap import.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather); it must not be the panel's own Telegram bot, which
    already polls for its token.
-2. On the head, with the inbounds every new client gets:
-   `INVITE_BOT_TOKEN=<token> /opt/vpn/install.sh invite-bot 27,26,28`
-   It prints the invite link, `https://t.me/<bot>?start=<code>`: share it with your people.
+2. On the head: `INVITE_BOT_TOKEN=<token> /opt/vpn/install.sh invite-bot`. It prints the invite link,
+   `https://t.me/<bot>?start=<code>`: share it with your people.
 
-A new client gets a random name (`p-1a2b3c4d`) and the person's Telegram ID, so writing to the bot again (the
-**Моя подписка** button) returns the same subscription, and the panel's own bot shows them their usage. Someone the
-panel does not know gets nothing without the code. Running the command again keeps the code and the link: that is how
-the new inbound IDs go in when the nodes change (attach the existing clients to them too). A leaked link needs a new
-code: delete `/etc/vpn-invite-bot.env` and run the command again. The old link then stops giving out subscriptions,
-the given ones keep working, and a stranger's client is disabled in the panel like any other.
+A new client gets a random name (`p-1a2b3c4d`), the group `users` with every shared inbound, and the person's
+Telegram ID, so writing to the bot again (the **Моя подписка** button) returns the same subscription, and the panel's
+own bot shows them their usage. **Проверить утечку** tells them how to check that their IP and DNS leave through the
+VPN. Someone the panel does not know gets nothing without the code. Running the command again keeps the code. A
+leaked link needs a new code: delete `/etc/vpn-invite-bot.env` and run the command again. The old link then stops
+giving out subscriptions, the given ones keep working, and a stranger's client is disabled in the panel like any other.
 
-The bot reaches the panel through `XUI_ACCESS_URL` and `XUI_API_TOKEN` in `/etc/x-ui/install-result.env`, like the
-other commands; a head installed without this repo needs that file with an `admin` token
-(`x-ui setting -getApiToken -tokenName repo -tokenScope admin`).
+## Watch
+
+`install.sh watch` on the head, after the invite bot, which carries the messages to the admins of the panel's own
+Telegram bot (`tgBotChatId`):
+
+- **Every hour** every shared exit is reached from Russian home networks the way a client reaches it: HTTPS to port
+  443 with a two-segment request, through [Globalping](https://globalping.io) from MGTS, Quantum, Beeline, MTS,
+  Rostelecom and Dom.ru in St Petersburg, plus the exit's subnet status in [Red Atlas](https://atlas.redline.ac). A
+  message comes only when a network closes or opens or Red Atlas changes its verdict. Globalping has no probes on
+  mobile networks: Red Atlas covers those for the hoster as a whole.
+- **Every morning at 09:00 Moscow time**: the devices behind each subscription, most first (a personal subscription
+  with many devices has been passed on), the people who joined in a day, and whether the register of blocked sites
+  ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite)) lists an exit's domain, which is the SNI of
+  every handshake.
 
 ## Bridge
 
@@ -206,9 +228,12 @@ To remove the panel: `x-ui uninstall`.
 
 | Path | What |
 |---|---|
-| `install.sh` | Entry point: `node`, `exit`, `bridge`, `head`, `share-address`, `invite-bot`, `update-geodata`, `check-exit`, `run-invite-bot`. |
+| `install.sh` | Entry point: `node`, `exit`, `bridge`, `head`, `share-address`, `join-node`, `drop-node`, `invite-bot`, `watch`, and what the timers and services run. |
 | `lib/monitor.sh` | A bridge's exit check and its Telegram message. |
+| `lib/head.sh` | The people's client group, the shared inbounds read from the panel, a node joining and leaving the head. |
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
+| `lib/watch.sh` | The head's hourly exit check from Russian networks and morning device and register report. |
+| `tools/hosters.sh` | The daily table of hosters in the Netherlands and Germany, published to the `hosters` branch. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |
 | `lib/decoy.sh` | Caddy decoy site for self-steal REALITY. |

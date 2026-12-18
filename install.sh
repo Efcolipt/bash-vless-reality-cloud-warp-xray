@@ -5,10 +5,14 @@
 #   install.sh bridge <domain> <exit link> [ssh public key] node in the users' country: its sites direct, the rest via the exit
 #   install.sh head [ssh public key]                        head panel, one subscription for all nodes
 #   install.sh share-address <old ip> <new ip> [panel url]  after the server's IP changes
-#   install.sh invite-bot <inbound ids>                     on the head: Telegram bot for personal subscriptions
+#   install.sh join-node < node's install-result.env        on the head: the node's inbounds to every person
+#   install.sh drop-node <name>                             on the head: the node and its inbounds off the head
+#   install.sh invite-bot                                   on the head: Telegram bot for personal subscriptions
+#   install.sh watch                                        on the head: hourly exit check, morning device report
 #   install.sh update-geodata                               what the nightly timer runs
 #   install.sh check-exit                                   what a bridge's exit check runs
 #   install.sh run-invite-bot                               what the invite bot service runs
+#   install.sh check-exits | report                         what the watch timers run
 set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -16,7 +20,9 @@ source "$root/lib/system.sh"
 source "$root/lib/panel.sh"
 source "$root/lib/decoy.sh"
 source "$root/lib/monitor.sh"
+source "$root/lib/head.sh"
 source "$root/lib/invite.sh"
+source "$root/lib/watch.sh"
 
 xui_version=v3.11.0
 # From 26.9.8 REALITY refuses a ClientHello without an X25519MLKEM768 key share, which clients on older cores
@@ -160,10 +166,21 @@ case "${1:-}" in
     load_panel
     check_exit
     ;;
-  invite-bot) install_invite_bot "${2:-}" ;;
+  join-node) join_node ;;
+  drop-node) drop_node "${2:?usage: install.sh drop-node <name>}" ;;
+  invite-bot) install_invite_bot ;;
   run-invite-bot)
     load_panel
     run_invite_bot
     ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2 && exit 1 ;;
+  watch) install_watch ;;
+  check-exits)
+    load_panel
+    check_exits
+    ;;
+  report)
+    load_panel
+    report
+    ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2 && exit 1 ;;
 esac

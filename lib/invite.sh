@@ -1,11 +1,12 @@
 # Invite bot on the head: a person opens the shared link, presses Start and gets a personal subscription. The link,
-# t.me/<bot>?start=<code>, is the only gate. The new client gets a random name, the invite inbounds and the person's
-# Telegram ID, so writing to the bot again returns the same subscription, and the panel's own bot knows them too.
-# Installing again keeps the code, so new inbounds keep the link; a new code takes deleting the env file first, and
-# then the old link stops giving out subscriptions while the given ones keep working.
+# t.me/<bot>?start=<code>, is the only gate. The new client gets a random name, the people's group with every shared
+# inbound, and the person's Telegram ID, so writing to the bot again returns the same subscription and the panel's own
+# bot knows them too. Installing again keeps the code; a new code takes deleting the env file first, and then the old
+# link stops giving out subscriptions while the given ones keep working.
 
 invite_env=/etc/vpn-invite-bot.env
 invite_label="Моя подписка"
+invite_leak_label="Проверить утечку"
 invite_help="Этот бот выдаёт личную подписку VPN по ссылке-приглашению. Попроси ссылку у того, кто тебя подключает."
 invite_panel_down="Сервер сейчас не отвечает, попробуй через пару минут."
 invite_howto="Как подключить:
@@ -15,26 +16,26 @@ invite_howto="Как подключить:
 4. Старую общую подписку удали.
 
 Подписка только твоя, никому её не пересылай. Потеряешь — нажми «$invite_label»."
-invite_button="{\"keyboard\":[[{\"text\":\"$invite_label\"}]],\"resize_keyboard\":true,\"is_persistent\":true}"
+invite_leak="Проверка утечки:
+1. Включи VPN.
+2. Открой https://browserleaks.com/ip — страна не должна быть Россией, а в строке провайдера не должно быть твоего домашнего или мобильного оператора.
+3. Открой https://browserleaks.com/dns — среди DNS-серверов тоже не должно быть России и твоего оператора.
 
-# install_invite_bot <inbound ids>: the bot as a service, with the installed code or a new one; INVITE_BOT_TOKEN is
-# BotFather's token.
+Если видишь Россию или своего оператора — напиши тому, кто тебя подключил."
+invite_button="{\"keyboard\":[[{\"text\":\"$invite_label\"},{\"text\":\"$invite_leak_label\"}]],\"resize_keyboard\":true,\"is_persistent\":true}"
+
+# install_invite_bot: the bot as a service, with the installed code or a new one; INVITE_BOT_TOKEN is BotFather's token.
 install_invite_bot() {
-  local inbounds="${1:-}" id bot code=""
+  local bot code=""
   require_root
-  [[ "$inbounds" =~ ^[0-9]+(,[0-9]+)*$ ]] ||
-    die "usage: INVITE_BOT_TOKEN=<token> install.sh invite-bot <inbound ids, such as 27,26,28>"
   [[ -n "${INVITE_BOT_TOKEN:-}" ]] || die "Set INVITE_BOT_TOKEN to the token BotFather gave the invite bot."
   load_panel
-  for id in ${inbounds//,/ }; do
-    api GET "inbounds/get/$id" >/dev/null || die "The panel has no inbound $id."
-  done
   bot="$(telegram "$INVITE_BOT_TOKEN" getMe | jq -r .username)" || die "Telegram refused INVITE_BOT_TOKEN."
   [[ ! -s "$invite_env" ]] || code="$(sed -n 's/^INVITE_CODE=//p' "$invite_env")"
   [[ -n "$code" ]] || code="$(openssl rand -hex 16)"
-  log "Invite bot @$bot for inbounds $inbounds"
+  log "Invite bot @$bot"
   install -m 600 /dev/null "$invite_env"
-  printf 'INVITE_BOT_TOKEN=%s\nINVITE_INBOUNDS=%s\nINVITE_CODE=%s\n' "$INVITE_BOT_TOKEN" "$inbounds" "$code" >"$invite_env"
+  printf 'INVITE_BOT_TOKEN=%s\nINVITE_CODE=%s\n' "$INVITE_BOT_TOKEN" "$code" >"$invite_env"
   cat >/etc/systemd/system/vpn-invite-bot.service <<UNIT
 [Unit]
 Description=Telegram bot that gives out personal VPN subscriptions
@@ -82,10 +83,13 @@ run_invite_bot() {
   done
 }
 
-# answer_invite <chat> <telegram id> <text>: the sender's subscription, the help for a stranger, or the panel is down.
+# answer_invite <chat> <telegram id> <text>: the leak check, the sender's subscription, the help for a stranger, or
+# the panel is down.
 answer_invite() {
   local chat="$1" link
-  if ! link="$(invite_link "$2" "$3")"; then
+  if [[ "$3" == "$invite_leak_label" ]]; then
+    reply "$chat" "$invite_leak" --data-urlencode "reply_markup=$invite_button"
+  elif ! link="$(invite_link "$2" "$3")"; then
     reply "$chat" "$invite_panel_down"
   elif [[ -z "$link" ]]; then
     reply "$chat" "$invite_help"
@@ -107,16 +111,18 @@ invite_link() {
   echo "$subscription_base$sub_id"
 }
 
-# new_subscription <telegram id>: a client with a random name on the invite inbounds; prints its subscription ID.
+# new_subscription <telegram id>: a client with a random name in the people's group, on every shared inbound; prints
+# its subscription ID.
 new_subscription() {
-  local sub_id
+  local sub_id inbounds
+  inbounds="$(shared_inbounds)" && [[ "$inbounds" != "[]" ]] || return 1
   sub_id="$(openssl rand -hex 8)"
   # Vision is what the VLESS TCP inbound needs; the panel keeps it off XHTTP and Hysteria2 per inbound.
   jq -nc --arg email "p-$(openssl rand -hex 4)" --arg sub_id "$sub_id" --argjson tg_id "$1" \
-    --argjson inbounds "[$INVITE_INBOUNDS]" '{
+    --arg group "$users_group" --argjson inbounds "$inbounds" '{
     client: {
       email: $email, subId: $sub_id, flow: "xtls-rprx-vision", enable: true, limitIp: 0, totalGB: 0,
-      expiryTime: 0, tgId: $tg_id, comment: "", reset: 0
+      expiryTime: 0, tgId: $tg_id, group: $group, comment: "", reset: 0
     },
     inboundIds: $inbounds
   }' | api POST clients/add -H 'Content-Type: application/json' --data-binary @- >/dev/null && echo "$sub_id"

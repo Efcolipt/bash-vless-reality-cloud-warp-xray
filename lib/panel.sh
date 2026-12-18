@@ -155,10 +155,13 @@ configure_bridge() {
 # add_inbounds <domain> <node | exit | bridge>: inbounds that share one client "admin", all three on a node and
 # VLESS REALITY alone on an exit or a bridge; sets sub_id, its subscription ID.
 add_inbounds() {
-  local domain="$1" mode="$2" name="${1%%.*}" inbounds="VLESS REALITY $reality_port" server_ip uuid hysteria_auth
+  local domain="$1" mode="$2" inbounds="VLESS REALITY $reality_port" server_ip flag uuid hysteria_auth
   [[ "$mode" != node ]] || inbounds+=", XHTTP REALITY $xhttp_port, Hysteria2 $hysteria_port"
   log "Inbounds: $inbounds"
   server_ip="$(getent ahostsv4 "$domain" | awk 'NR == 1 { print $1 }')"
+  # Link names start with the flag of the country this server is in, as Cloudflare places it.
+  flag="$(curl -fsS -m 15 https://www.cloudflare.com/cdn-cgi/trace | sed -n 's/^loc=//p' |
+    jq -Rr 'explode | map(. + 127397) | implode')"
   uuid="$(api GET server/getNewUUID | jq -r .uuid)"
   sub_id="$(openssl rand -hex 8)"
   hysteria_auth="$(openssl rand -hex 16)"
@@ -187,8 +190,8 @@ add_inbounds() {
   }
 
   add_inbound() {
-    jq -c --arg name "$name" --arg server_ip "$server_ip" '. + {
-      remark: ($name + " | " + .remark),
+    jq -c --arg flag "$flag" --arg server_ip "$server_ip" '. + {
+      remark: ($flag + " " + .remark),
       enable: true,
       listen: "",
       expiryTime: 0,
