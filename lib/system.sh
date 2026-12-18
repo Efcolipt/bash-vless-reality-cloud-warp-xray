@@ -8,6 +8,15 @@ die() {
 
 require_root() { [[ $EUID -eq 0 ]] || die "Run as root."; }
 
+# telegram <token> <method> [curl args]: calls a Bot API method and prints its result, or fails with Telegram's
+# reason. 75 s outlasts the invite bot's 60 s long poll.
+telegram() {
+  local token="$1" method="$2"
+  shift 2
+  curl -sS -m 75 "https://api.telegram.org/bot$token/$method" "$@" |
+    jq -c 'if .ok then .result else error(.description) end'
+}
+
 # require_ipv4 <value> <name>: an address from the command line goes into firewall rules, which are written last.
 require_ipv4() { [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "$2 must be an IPv4 address, not '$1'."; }
 

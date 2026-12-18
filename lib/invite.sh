@@ -4,10 +4,11 @@
 # Installing again issues a new code: the old link stops giving out subscriptions, the given ones keep working.
 
 invite_env=/etc/vpn-invite-bot.env
+invite_label="Моя подписка"
 invite_help="Этот бот выдаёт личную подписку VPN по ссылке-приглашению. Попроси ссылку у того, кто тебя подключает."
 invite_panel_down="Сервер сейчас не отвечает, попробуй через пару минут."
-invite_howto="Открой ссылку: там QR-код и кнопки, чтобы добавить подписку в Happ или другое приложение. Подписка только твоя, никому её не пересылай. Потеряешь — нажми «Моя подписка»."
-invite_button='{"keyboard":[[{"text":"Моя подписка"}]],"resize_keyboard":true,"is_persistent":true}'
+invite_howto="Открой ссылку: там QR-код и кнопки, чтобы добавить подписку в Happ или другое приложение. Подписка только твоя, никому её не пересылай. Потеряешь — нажми «$invite_label»."
+invite_button="{\"keyboard\":[[{\"text\":\"$invite_label\"}]],\"resize_keyboard\":true,\"is_persistent\":true}"
 
 # install_invite_bot <inbound ids>: the bot as a service with a new code; INVITE_BOT_TOKEN is BotFather's token.
 install_invite_bot() {
@@ -20,7 +21,7 @@ install_invite_bot() {
   for id in ${inbounds//,/ }; do
     api GET "inbounds/get/$id" >/dev/null || die "The panel has no inbound $id."
   done
-  bot="$(telegram getMe | jq -r .username)" || die "Telegram refused INVITE_BOT_TOKEN."
+  bot="$(telegram "$INVITE_BOT_TOKEN" getMe | jq -r .username)" || die "Telegram refused INVITE_BOT_TOKEN."
   code="$(openssl rand -hex 16)"
   log "Invite bot @$bot for inbounds $inbounds"
   install -m 600 /dev/null "$invite_env"
@@ -52,44 +53,49 @@ UNIT
 
 # run_invite_bot: long-polls Telegram for private messages and answers each one.
 run_invite_bot() {
-  local offset=0 updates update
-  set_subscription_base "$(panel_host)" "$(api POST setting/all)"
+  local offset=0 updates settings id chat from text
+  # An assignment, not an argument: a panel that is not up yet ends the service, and systemd starts it again.
+  settings="$(api POST setting/all)"
+  set_subscription_base "$(panel_host)" "$settings"
   while true; do
-    updates="$(telegram getUpdates --data-urlencode "offset=$offset" --data-urlencode timeout=60 \
-      --data-urlencode 'allowed_updates=["message"]')" || {
+    updates="$(telegram "$INVITE_BOT_TOKEN" getUpdates --data-urlencode "offset=$offset" \
+      --data-urlencode timeout=60 --data-urlencode 'allowed_updates=["message"]')" || {
       sleep 5
       continue
     }
-    while read -r update; do
-      offset="$(($(jq -r .update_id <<<"$update") + 1))"
+    # One row per update, so the offset passes group messages too; only private ones carry a chat.
+    while IFS=$'\t' read -r id chat from text; do
+      offset=$((id + 1))
       # A failed answer is the sender's to retry; the loop goes on with the next message.
-      answer_invite "$update" || :
-    done < <(jq -c '.[]' <<<"$updates")
+      [[ -z "$chat" ]] || answer_invite "$chat" "$from" "$text" || :
+    done < <(jq -r '.[] | [.update_id] + (.message // {} | if .chat.type == "private"
+      then [.chat.id, .from.id, .text // ""] else [] end) | @tsv' <<<"$updates")
   done
 }
 
-# answer_invite <update>: private messages only. Someone the panel knows by Telegram ID gets their subscription back;
-# anyone else gets a new one only with the link's code.
+# answer_invite <chat> <telegram id> <text>: the sender's subscription, the help for a stranger, or the panel is down.
 answer_invite() {
-  local chat from text sub_id
-  IFS=$'\t' read -r chat from text < <(jq -r 'select(.message.chat.type == "private")
-    | [.message.chat.id, .message.from.id, .message.text // ""] | @tsv' <<<"$1") || return 0
-  sub_id="$(api GET "clients/get/tgId/$from" | jq -r '.[0].client.subId // empty')" || {
+  local chat="$1" link
+  if ! link="$(invite_link "$2" "$3")"; then
     reply "$chat" "$invite_panel_down"
-    return 0
-  }
-  if [[ -z "$sub_id" ]]; then
-    [[ "$text" == "/start $INVITE_CODE" ]] || {
-      reply "$chat" "$invite_help"
-      return 0
-    }
-    sub_id="$(new_subscription "$from")" || {
-      reply "$chat" "$invite_panel_down"
-      return 0
-    }
+  elif [[ -z "$link" ]]; then
+    reply "$chat" "$invite_help"
+  else
+    reply "$chat" "$(printf 'Твоя личная подписка:\n%s\n\n%s' "$link" "$invite_howto")" \
+      --data-urlencode "reply_markup=$invite_button"
   fi
-  reply "$chat" "$(printf 'Твоя личная подписка:\n%s%s\n\n%s' "$subscription_base" "$sub_id" "$invite_howto")" \
-    --data-urlencode "reply_markup=$invite_button"
+}
+
+# invite_link <telegram id> <text>: the sender's subscription link, a new one only with the link's code; nothing for a
+# stranger without it.
+invite_link() {
+  local sub_id
+  sub_id="$(api GET "clients/get/tgId/$1" | jq -r '.[0].client.subId // empty')" || return
+  if [[ -z "$sub_id" ]]; then
+    [[ "$2" == "/start $INVITE_CODE" ]] || return 0
+    sub_id="$(new_subscription "$1")" || return
+  fi
+  echo "$subscription_base$sub_id"
 }
 
 # new_subscription <telegram id>: a client with a random name on the invite inbounds; prints its subscription ID.
@@ -107,18 +113,10 @@ new_subscription() {
   }' | api POST clients/add -H 'Content-Type: application/json' --data-binary @- >/dev/null && echo "$sub_id"
 }
 
-# telegram <method> [curl args]: calls the invite bot's Bot API method and prints its result.
-telegram() {
-  local method="$1"
-  shift
-  curl -fsS -m 75 "https://api.telegram.org/bot$INVITE_BOT_TOKEN/$method" "$@" |
-    jq -c 'if .ok then .result else error(.description) end'
-}
-
 # reply <chat> <text> [curl args]: answers without a link preview, which would have Telegram fetch the subscription.
 reply() {
   local chat="$1" text="$2"
   shift 2
-  telegram sendMessage --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" \
+  telegram "$INVITE_BOT_TOKEN" sendMessage --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" \
     --data-urlencode 'link_preview_options={"is_disabled":true}' "$@" >/dev/null
 }

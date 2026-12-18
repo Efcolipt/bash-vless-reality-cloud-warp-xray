@@ -208,7 +208,7 @@ To remove the panel: `x-ui uninstall`.
 | `install.sh` | Entry point: `node`, `exit`, `bridge`, `head`, `share-address`, `invite-bot`, `update-geodata`, `check-exit`, `run-invite-bot`. |
 | `lib/monitor.sh` | A bridge's exit check and its Telegram message. |
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
-| `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban. |
+| `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |
 | `lib/decoy.sh` | Caddy decoy site for self-steal REALITY. |
 | `config/xray-template.json` | Routing, DNS, policy and outbounds; the WARP outbound is added at install. |
