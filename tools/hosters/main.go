@@ -37,7 +37,13 @@ type Row struct {
 	IPChange   json.RawMessage `json:"ip_change"`
 	Upstreams  []int           `json:"upstreams"`
 	Registered *Registration   `json:"registered"`
+	Ping       *Ping           `json:"ping"`
+	open       []string
 }
+
+// pinged is how many of the best hosters get a ping from Russia: Globalping gives an anonymous caller 250 probe
+// results an hour, and each ping asks six probes.
+const pinged = 20
 
 func main() {
 	log.SetFlags(0)
@@ -61,20 +67,19 @@ func main() {
 		}
 	}
 	rows := make([]Row, len(picked))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, 8)
-	for i, h := range picked {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			rows[i] = describe(ctx, h)
-		}()
-	}
-	wg.Wait()
+	each(len(picked), 8, func(i int) { rows[i] = describe(ctx, picked[i]) })
 	slices.SortFunc(rows, func(a, b Row) int {
 		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(price(a), price(b)))
+	})
+	each(min(pinged, len(rows)), 4, func(i int) {
+		if len(rows[i].open) == 0 {
+			return
+		}
+		p, err := pingFromRussia(ctx, rows[i].open[0])
+		if err != nil {
+			log.Printf("%s: %v", rows[i].Name, err)
+		}
+		rows[i].Ping = p
 	})
 	movers, err := atlasMovers(ctx)
 	if err != nil {
@@ -92,21 +97,39 @@ func describe(ctx context.Context, h Hoster) Row {
 		Measured: h.Measured, Score: h.Score, Trend7: h.Trend7, PriceRub: h.PriceRub, SBP: h.SBP, Crypto: h.Crypto,
 		CardRu: h.CardRu, KYC: h.KYC, IPChange: h.IPChange,
 	}
-	if asns, err := atlasASNs(ctx, h.ID); err != nil {
+	subnets, err := atlasSubnets(ctx, h.ID)
+	if err != nil {
 		log.Printf("%s: %v", h.Name, err)
-	} else if up, err := upstreams(ctx, asns); err != nil {
+		return row
+	}
+	row.open = subnets.Open
+	if up, err := upstreams(ctx, subnets.ASNs); err != nil {
 		log.Printf("%s: %v", h.Name, err)
 	} else {
 		row.Upstreams = up
 	}
-	if nets, err := atlasOpenSubnets(ctx, h.ID, 3); err != nil {
-		log.Printf("%s: %v", h.Name, err)
-	} else if reg, err := registration(ctx, nets); err != nil {
+	if reg, err := registration(ctx, subnets.Open); err != nil {
 		log.Printf("%s: %v", h.Name, err)
 	} else {
 		row.Registered = &reg
 	}
 	return row
+}
+
+// each runs f for 0..n-1 with at most limit at a time.
+func each(n, limit int, f func(int)) {
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, limit)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			f(i)
+		}()
+	}
+	wg.Wait()
 }
 
 // price sorts hosters without a known price last.

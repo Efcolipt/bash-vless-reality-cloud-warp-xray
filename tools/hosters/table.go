@@ -14,9 +14,10 @@ func markdown(rows []Row, movers Movers) string {
 Built %s UTC from [Red Atlas](https://atlas.redline.ac) and RIPE. Only hosters measured on at least five subnets with
 no 16 KB cut on any network tried. **Open** is the share of subnets that open from Russia; **Upstreams** counts the
 networks that carry the hoster, naming those with routes into Russia; **Registered** is where three open subnets are
-registered, which is where Google places users; **?** is a source that did not answer this run.
+registered, which is where Google places users; **Ping from RU** is the median round trip and loss from six Russian
+home networks to an open subnet of the %d best hosters; **?** is a source that did not answer this run.
 
-`, time.Now().UTC().Format("2006-01-02 15:04"))
+`, pinged, time.Now().UTC().Format("2006-01-02 15:04"))
 	var changed []string
 	for _, m := range movers.Worse {
 		changed = append(changed, fmt.Sprintf("%s −%d", m.Name, m.Worse))
@@ -25,15 +26,29 @@ registered, which is where Google places users; **?** is a source that did not a
 		changed = append(changed, fmt.Sprintf("%s +%d", m.Name, m.Better))
 	}
 	fmt.Fprintf(&b, "Subnets that changed in a day: %s.\n\n", strings.Join(changed, ", "))
-	b.WriteString("| Hoster | Countries | Open | Measured | 7 days | Price, ₽/mo | SBP | Crypto | RU card | KYC | IP change | Upstreams | Registered | Flags |\n")
-	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
-	for _, r := range rows {
-		fmt.Fprintf(&b, "| [%s](%s) | %s | %.1f%% | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
+	b.WriteString("| Hoster | Countries | Open | Measured | 7 days | Price, ₽/mo | SBP | Crypto | RU card | KYC | IP change | Upstreams | Registered | Ping from RU | Flags |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+	for i, r := range rows {
+		fmt.Fprintf(&b, "| [%s](%s) | %s | %.1f%% | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
 			r.Name, r.Page, strings.Join(r.Countries, ", "), r.OpenPct, r.Measured, percent(r.Trend7), number(r.PriceRub),
 			answer(r.SBP), answer(r.Crypto), answer(r.CardRu), answer(r.KYC), answer(r.IPChange),
-			upstreamCell(r.Upstreams), registeredCell(r.Registered), flags(r.Registered))
+			upstreamCell(r.Upstreams), registeredCell(r.Registered), pingCell(r.Ping, i < pinged), flags(r.Registered))
 	}
 	return b.String()
+}
+
+// pingCell is empty below the pinged hosters and a question mark where no probe got an answer.
+func pingCell(p *Ping, asked bool) string {
+	switch {
+	case !asked:
+		return ""
+	case p == nil:
+		return "?"
+	case p.Loss > 0:
+		return fmt.Sprintf("%.0f ms, %.0f%% loss", p.Ms, p.Loss)
+	default:
+		return fmt.Sprintf("%.0f ms", p.Ms)
+	}
 }
 
 func percent(v *float64) string {

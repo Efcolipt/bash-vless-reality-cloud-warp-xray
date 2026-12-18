@@ -138,10 +138,10 @@ Telegram bot (`tgBotChatId`):
   Rostelecom and Dom.ru in St Petersburg, plus the exit's subnet status in [Red Atlas](https://atlas.redline.ac). A
   message comes only when a network closes or opens or Red Atlas changes its verdict. Globalping has no probes on
   mobile networks: Red Atlas covers those for the hoster as a whole.
-- **Every morning at 09:00 Moscow time**: the devices behind each subscription, most first (a personal subscription
-  with many devices has been passed on), the people who joined in a day, and whether the register of blocked sites
-  ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite)) lists an exit's domain, which is the SNI of
-  every handshake, and a link to the hoster table.
+- **Every morning at 09:00 Moscow time**: every exit's state with the median answer time from Russia, what Red Atlas
+  found for each exit's hoster on mobile networks (the 16 KB cut on MTS mobile and MegaFon), whether the register of
+  blocked sites ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite)) lists an exit's domain, which
+  is the SNI of every handshake, and a link to the hoster table.
 
 ## Hoster table
 

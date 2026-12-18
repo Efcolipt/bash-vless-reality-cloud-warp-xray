@@ -3,21 +3,27 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 )
 
 const atlas = "https://atlas.redline.ac/api/v1"
 
-// atlasPace keeps Red Atlas within its 120 requests a minute from one address.
-var atlasPace = time.NewTicker(time.Minute / 120)
+// atlasPace is half Red Atlas's documented 120 requests a minute: at the full rate it answered 429 from a GitHub
+// runner, whose address other jobs share.
+var atlasPace = time.NewTicker(time.Second)
 
-func atlasGet(ctx context.Context, path string, v any) error {
+func atlasWait(ctx context.Context) error {
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-atlasPace.C:
+		return nil
 	}
-	return getJSON(ctx, atlas+path, v)
+}
+
+func atlasGet(ctx context.Context, path string, v any) error {
+	return request{url: atlas + path, pace: atlasWait}.do(ctx, v)
 }
 
 // Hoster is a row of Red Atlas's hoster list. Payment and terms come as true, false, null or a note in words.
@@ -50,41 +56,34 @@ func atlasHosters(ctx context.Context) ([]Hoster, error) {
 	return body.Hosters, err
 }
 
-// atlasASNs are the autonomous systems Red Atlas counts as the hoster's own.
-func atlasASNs(ctx context.Context, id string) ([]int, error) {
-	var card struct {
-		ASNs []struct {
-			ASN int `json:"asn"`
-		} `json:"asns"`
-	}
-	if err := atlasGet(ctx, "/hosters/"+id, &card); err != nil {
-		return nil, err
-	}
-	asns := make([]int, 0, len(card.ASNs))
-	for _, a := range card.ASNs {
-		asns = append(asns, a.ASN)
-	}
-	return asns, nil
+// Subnets are what one call tells about a hoster's network: its autonomous systems and up to three subnets that open
+// from Russia.
+type Subnets struct {
+	ASNs []int
+	Open []string
 }
 
-// atlasOpenSubnets are up to n of the hoster's subnets that open from Russia.
-func atlasOpenSubnets(ctx context.Context, id string, n int) ([]string, error) {
+func atlasSubnets(ctx context.Context, id string) (Subnets, error) {
 	var body struct {
 		Subnets []struct {
 			Net    string `json:"net"`
+			ASN    int    `json:"asn"`
 			Status string `json:"status"`
 		} `json:"subnets"`
 	}
 	if err := atlasGet(ctx, "/hosters/"+id+"/subnets", &body); err != nil {
-		return nil, err
+		return Subnets{}, err
 	}
-	nets := make([]string, 0, n)
-	for _, s := range body.Subnets {
-		if s.Status == "open" && len(nets) < n {
-			nets = append(nets, s.Net)
+	var s Subnets
+	for _, n := range body.Subnets {
+		s.ASNs = append(s.ASNs, n.ASN)
+		if n.Status == "open" && len(s.Open) < 3 {
+			s.Open = append(s.Open, n.Net)
 		}
 	}
-	return nets, nil
+	slices.Sort(s.ASNs)
+	s.ASNs = slices.Compact(s.ASNs)
+	return s, nil
 }
 
 // Movers are the hosters whose subnets changed status in a day.
