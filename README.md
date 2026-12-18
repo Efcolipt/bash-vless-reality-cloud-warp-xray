@@ -113,9 +113,10 @@ subscription link, whose page holds the QR code and one-tap import.
 
 A new client gets a random name (`p-1a2b3c4d`) and the person's Telegram ID, so writing to the bot again (the
 **Моя подписка** button) returns the same subscription, and the panel's own bot shows them their usage. Someone the
-panel does not know gets nothing without the code. Running the command again issues a new code: the old link stops
-giving out subscriptions, the given ones keep working, and a stranger's client is disabled in the panel like any
-other. When the nodes change, run it with the new inbound IDs and attach the existing clients to them.
+panel does not know gets nothing without the code. Running the command again keeps the code and the link: that is how
+the new inbound IDs go in when the nodes change (attach the existing clients to them too). A leaked link needs a new
+code: delete `/etc/vpn-invite-bot.env` and run the command again. The old link then stops giving out subscriptions,
+the given ones keep working, and a stranger's client is disabled in the panel like any other.
 
 The bot reaches the panel through `XUI_ACCESS_URL` and `XUI_API_TOKEN` in `/etc/x-ui/install-result.env`, like the
 other commands; a head installed without this repo needs that file with an `admin` token
