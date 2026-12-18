@@ -17,7 +17,7 @@ networks that carry the hoster, naming those with routes into Russia; **Register
 registered, which is where Google places users; **Ping from RU** is the median round trip and loss from six Russian
 home networks to an open subnet of the %d best hosters; **?** is a source that did not answer this run.
 
-`, pinged, time.Now().UTC().Format("2006-01-02 15:04"))
+`, time.Now().UTC().Format("2006-01-02 15:04"), pinged)
 	var changed []string
 	for _, m := range movers.Worse {
 		changed = append(changed, fmt.Sprintf("%s −%d", m.Name, m.Worse))

@@ -23,12 +23,13 @@ install_watch() {
 # check_exits: measures the exits and tells the admins when the picture differs from the last run. The state is kept
 # only once the message went out, so a failed message is sent again the next hour.
 check_exits() {
-  local previous=""
-  # Globalping or Red Atlas down: the next hour measures again.
-  measure_exits "$(shared_exits)" || return 0
+  local exits previous=""
+  # The panel, Globalping or Red Atlas down: the next hour measures again.
+  exits="$(shared_exits)" && [[ "$exits" != "[]" ]] || return 0
+  measure_exits "$exits" || return 0
   [[ ! -s "$watch_state" ]] || previous="$(<"$watch_state")"
   [[ "$exits_state" != "$previous" ]] || return 0
-  tell_admins "$exits_text"
+  tell_admins "$exits_text" || return 0
   install -D -m 600 /dev/null "$watch_state"
   printf '%s' "$exits_state" >"$watch_state"
 }
@@ -52,7 +53,7 @@ measure_exits() {
     else
       exits_text+="🔴 $node ($address): не открывается из $closed"
     fi
-    exits_text+=", ответ из РФ ~$(jq '.ms' <<<"$result") мс, Red Atlas: $status"$'\n'
+    exits_text+="$(jq -r 'if .ms then ", ответ из РФ ~\(.ms) мс" else "" end' <<<"$result"), Red Atlas: $status"$'\n'
   done < <(jq -c '.[]' <<<"$1")
 }
 
@@ -91,32 +92,37 @@ reach_from_russia() {
 # the register blocks an exit's domain, and where today's hoster table is.
 report() {
   local exits register listed="" domain mobile table
-  exits="$(shared_exits)"
-  measure_exits "$exits" || exits_text="Globalping или Red Atlas не ответили, замер в следующий час."$'\n'
+  exits="$(shared_exits)" || exits="[]"
+  measure_exits "$exits" || exits_text="Панель, Globalping или Red Atlas не ответили, замер в следующий час."$'\n'
   # Globalping has no mobile probes; Red Atlas tries each hoster's addresses from mobile networks for the 16 KB cut.
   mobile="$(curl -fsS -m 60 https://atlas.redline.ac/api/v1/hosters | jq -r --arg ids "$exits_hosters" '
     ($ids | split(" ") | map(select(. != ""))) as $ids
     | .hosters[] | select(.id | IN($ids[])) | "\(.name): \(if (.cut.red // "") != "" then .cut.red else .cut.calm end)"')" ||
     mobile="Red Atlas не ответил."
   # The register blocks a domain and every name under it, and an exit's domain is the SNI of every handshake.
-  register="$(curl -fsSL -m 120 "$watch_register")"
-  for domain in $(jq -r '.[].domains[]' <<<"$exits"); do
-    while [[ "$domain" == *.* ]]; do
-      grep -qxF "domain:$domain" <<<"$register" && listed+=" $domain"
-      domain="${domain#*.}"
+  if register="$(curl -fsSL -m 120 "$watch_register")"; then
+    for domain in $(jq -r '.[].domains[]' <<<"$exits"); do
+      while [[ "$domain" == *.* ]]; do
+        grep -qxF "domain:$domain" <<<"$register" && listed+=" $domain"
+        domain="${domain#*.}"
+      done
     done
-  done
+  else
+    listed=" список runetfreedom не скачался"
+  fi
   table="$(git -C "$root" remote get-url origin)"
   table="${table%.git}/blob/hosters/hosters.md"
   tell_admins "$(printf 'Сводка по серверам:\n%s\nМобильные сети (Red Atlas по хостеру):\n%s\n\nРеестр РКН: %s\nХостеры NL/DE на сегодня: %s' \
     "$exits_text" "$mobile" "${listed:-домены выходов не заблокированы}" "$table")"
 }
 
-# tell_admins <text>: the message to every admin of the panel's Telegram bot through the invite bot. tgBotChatId is
+# tell_admins <text>: the message to every admin of the panel's Telegram bot through the invite bot; fails only when no
+# admin got it, so an admin who blocked the bot holds back neither the others nor the stored state. tgBotChatId is
 # "chat[:topic],…"; a topic is the panel bot's, so the invite bot writes to the chat itself.
 tell_admins() {
-  local admin
+  local admin sent=1
   for admin in $(api POST setting/all | jq -r '.tgBotChatId // "" | split(",")[] | split(":")[0] | gsub(" "; "")'); do
-    reply "$admin" "$1"
+    reply "$admin" "$1" && sent=0
   done
+  return "$sent"
 }

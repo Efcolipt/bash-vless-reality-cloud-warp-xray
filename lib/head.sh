@@ -6,8 +6,9 @@
 users_group=users
 
 # shared_inbounds: from the panel's clients on stdin, the inbound IDs every member of the group is on, as a JSON array.
+# A member detached from everything is left out, or one such client would empty the set for everyone.
 shared_inbounds() {
-  jq -c --arg group "$users_group" '[.[] | select(.group == $group) | .inboundIds] as $sets
+  jq -c --arg group "$users_group" '[.[] | select(.group == $group) | .inboundIds | select(length > 0)] as $sets
     | [($sets[0] // [])[] | select(. as $id | all($sets[]; index($id)))]'
 }
 

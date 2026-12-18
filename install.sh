@@ -8,7 +8,7 @@
 #   install.sh join-node < node's install-result.env        on the head: the node's inbounds to every person
 #   install.sh drop-node <name>                             on the head: the node and its inbounds off the head
 #   install.sh invite-bot                                   on the head: Telegram bot for personal subscriptions
-#   install.sh watch                                        on the head: hourly exit check, morning device report
+#   install.sh watch                                        on the head: hourly exit check, morning report
 #   install.sh update-geodata                               what the nightly timer runs
 #   install.sh check-exit                                   what a bridge's exit check runs
 #   install.sh run-invite-bot                               what the invite bot service runs
