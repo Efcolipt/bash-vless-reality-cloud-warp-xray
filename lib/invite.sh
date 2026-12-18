@@ -6,7 +6,6 @@
 
 invite_env=/etc/vpn-invite-bot.env
 invite_label="Моя подписка"
-invite_leak_label="Проверить утечку"
 invite_help="Этот бот выдаёт личную подписку VPN по ссылке-приглашению. Попроси ссылку у того, кто тебя подключает."
 invite_panel_down="Сервер сейчас не отвечает, попробуй через пару минут."
 invite_howto="Как подключить:
@@ -16,13 +15,7 @@ invite_howto="Как подключить:
 4. Старую общую подписку удали.
 
 Подписка только твоя, никому её не пересылай. Потеряешь — нажми «$invite_label»."
-invite_leak="Проверка утечки:
-1. Включи VPN.
-2. Открой https://browserleaks.com/ip — страна не должна быть Россией, а в строке провайдера не должно быть твоего домашнего или мобильного оператора.
-3. Открой https://browserleaks.com/dns — среди DNS-серверов тоже не должно быть России и твоего оператора.
-
-Если видишь Россию или своего оператора — напиши тому, кто тебя подключил."
-invite_button="{\"keyboard\":[[{\"text\":\"$invite_label\"},{\"text\":\"$invite_leak_label\"}]],\"resize_keyboard\":true,\"is_persistent\":true}"
+invite_button="{\"keyboard\":[[{\"text\":\"$invite_label\"}]],\"resize_keyboard\":true,\"is_persistent\":true}"
 
 # install_invite_bot: the bot as a service, with the installed code or a new one; INVITE_BOT_TOKEN is BotFather's token.
 install_invite_bot() {
@@ -83,13 +76,10 @@ run_invite_bot() {
   done
 }
 
-# answer_invite <chat> <telegram id> <text>: the leak check, the sender's subscription, the help for a stranger, or
-# the panel is down.
+# answer_invite <chat> <telegram id> <text>: the sender's subscription, the help for a stranger, or the panel is down.
 answer_invite() {
   local chat="$1" link
-  if [[ "$3" == "$invite_leak_label" ]]; then
-    reply "$chat" "$invite_leak" --data-urlencode "reply_markup=$invite_button"
-  elif ! link="$(invite_link "$2" "$3")"; then
+  if ! link="$(invite_link "$2" "$3")"; then
     reply "$chat" "$invite_panel_down"
   elif [[ -z "$link" ]]; then
     reply "$chat" "$invite_help"

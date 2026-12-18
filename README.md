@@ -124,8 +124,7 @@ subscription link, whose page holds the QR code and one-tap import.
 
 A new client gets a random name (`p-1a2b3c4d`), the group `users` with every shared inbound, and the person's
 Telegram ID, so writing to the bot again (the **Моя подписка** button) returns the same subscription, and the panel's
-own bot shows them their usage. **Проверить утечку** tells them how to check that their IP and DNS leave through the
-VPN. Someone the panel does not know gets nothing without the code. Running the command again keeps the code. A
+own bot shows them their usage. Someone the panel does not know gets nothing without the code. Running the command again keeps the code. A
 leaked link needs a new code: delete `/etc/vpn-invite-bot.env` and run the command again. The old link then stops
 giving out subscriptions, the given ones keep working, and a stranger's client is disabled in the panel like any other.
 

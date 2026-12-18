@@ -1,6 +1,7 @@
-# Watch on the head. Every hour each shared exit is reached from Russian home networks the way a client reaches it,
-# and the admins hear only when the picture changes. Every morning they get the devices behind each subscription and
-# whether the register blocks an exit's domain. Messages go through the invite bot to the panel's Telegram admins.
+# Watch on the head, for the admins only: every hour each shared exit is reached from Russian home networks the way a
+# client reaches it, and they hear only when the picture changes. Every morning they get the devices behind each
+# subscription, whether the register blocks an exit's domain, and the hoster table. Messages go through the invite bot
+# to the panel's Telegram admins.
 
 watch_state=/var/lib/vpn-watch/exits
 # Fixed networks, so an hour compares with the last one: MGTS, Quantum, Beeline, MTS, Rostelecom, Dom.ru in St
@@ -108,10 +109,13 @@ reach_from_russia() {
     | map({network: .[0].network, ok: (map(select(.ok)) | length), total: length})' <<<"$result"
 }
 
-# report: devices behind each subscription, the newest people, and whether the register blocks an exit's domain.
+# report: devices behind each subscription, the newest people, whether the register blocks an exit's domain, and
+# where today's hoster table is.
 report() {
-  local now clients email devices lines="" domains register listed="" domain
+  local now clients email devices lines="" domains register listed="" domain table
   now="$(date +%s)"
+  table="$(git -C "$root" remote get-url origin)"
+  table="${table%.git}/blob/hosters/hosters.md"
   clients="$(api GET clients/list)"
   for email in $(jq -r '.[] | select(.enable) | .email' <<<"$clients"); do
     devices="$(api POST "clients/hwids/$email" | jq -c --argjson day "$(((now - 86400) * 1000))" \
@@ -128,10 +132,10 @@ report() {
       domain="${domain#*.}"
     done
   done
-  tell_admins "$(printf 'Устройства по подпискам (больше всего сверху):\n%s\nНовых за сутки: %s\nРеестр РКН: %s' \
+  tell_admins "$(printf 'Устройства по подпискам (больше всего сверху):\n%s\nНовых за сутки: %s\nРеестр РКН: %s\nХостеры NL/DE на сегодня: %s' \
     "$(sort -t$'\t' -k1,1nr <<<"$lines" | cut -f2 | head -15)" \
     "$(jq --argjson day "$(((now - 86400) * 1000))" '[.[] | select(.createdAt > $day)] | length' <<<"$clients")" \
-    "${listed:-домены выходов не заблокированы}")"
+    "${listed:-домены выходов не заблокированы}" "$table")"
 }
 
 # tell_admins <text>: the message to every admin of the panel's Telegram bot (tgBotChatId), through the invite bot.
