@@ -135,8 +135,9 @@ panel like any other.
 Telegram bot (`tgBotChatId`):
 
 - **Every hour** every shared exit is reached from Russian home networks the way a client reaches it: HTTPS to port
-  443 with a two-segment request, through [Globalping](https://globalping.io) from MGTS, Quantum, Beeline, MTS,
-  Rostelecom and Dom.ru in St Petersburg, plus the exit's subnet status in [Red Atlas](https://atlas.redline.ac). A
+  443 with a two-segment request, through [Globalping](https://globalping.io) from every Russian home network it has
+  probes in among the federal providers and in St Petersburg (MGTS, Quantum, Beeline, MTS, Rostelecom, Ufanet,
+  Dom.ru, SkyNet, Citytelecom), plus the exit's subnet status in [Red Atlas](https://atlas.redline.ac). A
   message comes only when a network closes or opens or Red Atlas changes its verdict. Globalping has no probes on
   mobile networks: Red Atlas covers those for the hoster as a whole.
 - **Every morning at 09:00 Moscow time**: every exit's state with the median answer time from Russia, what Red Atlas

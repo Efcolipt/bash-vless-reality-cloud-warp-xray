@@ -4,9 +4,10 @@
 # table. Messages go through the invite bot to the panel's Telegram admins, who must have pressed Start there.
 
 watch_state=/var/lib/vpn-watch/exits
-# Fixed home networks by ASN, with the name the messages use, so an hour compares with the last one. Globalping has
-# no probes on mobile networks.
-watch_networks='{"25513":"МГТС","12418":"Quantum","3216":"Билайн","8359":"МТС","12389":"Ростелеком","41733":"Дом.ру"}'
+# Fixed home networks by ASN, with the name the messages use, so an hour compares with the last one: every Russian
+# home network Globalping has probes in among the federal providers and in St Petersburg (Dom.ru's two, SkyNet,
+# Citytelecom). It has none on mobile networks, MegaFon, T2 or Yota.
+watch_networks='{"25513":"МГТС","12418":"Quantum","3216":"Билайн","8359":"МТС","12389":"Ростелеком","24955":"Уфанет","41733":"Дом.ру СПб","51570":"Дом.ру СПб-2","35807":"SkyNet","28762":"Ситителеком"}'
 watch_register=https://github.com/runetfreedom/russia-blocked-geosite/releases/latest/download/ru-blocked.txt
 
 # install_watch: the hourly exit check and the morning report as timers.
