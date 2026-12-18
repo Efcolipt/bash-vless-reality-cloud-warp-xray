@@ -5,8 +5,10 @@
 #   install.sh bridge <domain> <exit link> [ssh public key] node in the users' country: its sites direct, the rest via the exit
 #   install.sh head [ssh public key]                        head panel, one subscription for all nodes
 #   install.sh share-address <old ip> <new ip> [panel url]  after the server's IP changes
+#   install.sh invite-bot <inbound ids>                     on the head: Telegram bot for personal subscriptions
 #   install.sh update-geodata                               what the nightly timer runs
 #   install.sh check-exit                                   what a bridge's exit check runs
+#   install.sh run-invite-bot                               what the invite bot service runs
 set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -14,6 +16,7 @@ source "$root/lib/system.sh"
 source "$root/lib/panel.sh"
 source "$root/lib/decoy.sh"
 source "$root/lib/monitor.sh"
+source "$root/lib/invite.sh"
 
 xui_version=v3.11.0
 # From 26.9.8 REALITY refuses a ClientHello without an X25519MLKEM768 key share, which clients on older cores
@@ -109,8 +112,7 @@ install_head() {
   fit_memory
   [[ -z "$public_key" ]] || harden_ssh "$public_key"
   install_panel
-  local host="${panel#*://}"
-  configure_subscription "${host%%[:/]*}"
+  configure_subscription "$(panel_host)"
   protect "80, $XUI_PANEL_PORT, $subscription_port" "" ""
   systemctl restart x-ui
   wait_for_panel
@@ -158,5 +160,10 @@ case "${1:-}" in
     load_panel
     check_exit
     ;;
-  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' >&2 && exit 1 ;;
+  invite-bot) install_invite_bot "${2:-}" ;;
+  run-invite-bot)
+    load_panel
+    run_invite_bot
+    ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2 && exit 1 ;;
 esac

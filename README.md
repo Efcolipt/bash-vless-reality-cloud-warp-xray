@@ -99,6 +99,28 @@ renewals.
 
 The head's address is in every user's subscription link, so keep it off the servers that carry traffic.
 
+## Personal subscriptions through Telegram
+
+One shared subscription link spreads beyond the people it was meant for, and everyone behind it looks the same in
+the panel. The invite bot hands each person a client of their own and keeps nothing about people: no Telegram IDs,
+names or chats are stored, and clients get random names (`p-1a2b3c4d`).
+
+1. Create a bot with [@BotFather](https://t.me/BotFather); it must not be the panel's own Telegram bot, which
+   already polls for its token.
+2. Put the admins' Telegram IDs into the head panel's Telegram bot settings (`tgBotChatId`).
+3. On the head, with the inbounds every new client gets:
+   `INVITE_BOT_TOKEN=<token> /opt/vpn/install.sh invite-bot 27,26,28`
+
+An admin writes `/invite` (or `/invite 5`, up to 32) to the bot and gets one-time `t.me` links. Each invite is a
+disabled client with the code in its comment, so an unused invite carries no access. Whoever opens the link gets
+that client enabled, the code cleared and the subscription link, whose page holds the QR code and one-tap import.
+A spent or unknown link is refused, and so is one for a client disabled later. When the nodes change, run the
+command again with the new inbound IDs and attach the existing clients to them.
+
+The bot reaches the panel through `XUI_ACCESS_URL` and `XUI_API_TOKEN` in `/etc/x-ui/install-result.env`, like the
+other commands; a head installed without this repo needs that file with an `admin` token
+(`x-ui setting -getApiToken -tokenName repo -tokenScope admin`).
+
 ## Bridge
 
 Some providers block the address of a foreign server for their subscribers within days. A bridge is a node in the
@@ -183,8 +205,9 @@ To remove the panel: `x-ui uninstall`.
 
 | Path | What |
 |---|---|
-| `install.sh` | Entry point: `node`, `exit`, `bridge`, `head`, `share-address`, `update-geodata`, `check-exit`. |
+| `install.sh` | Entry point: `node`, `exit`, `bridge`, `head`, `share-address`, `invite-bot`, `update-geodata`, `check-exit`, `run-invite-bot`. |
 | `lib/monitor.sh` | A bridge's exit check and its Telegram message. |
+| `lib/invite.sh` | The head's invite bot: one-time Telegram links to personal subscriptions. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |
 | `lib/decoy.sh` | Caddy decoy site for self-steal REALITY. |
