@@ -11,13 +11,15 @@ func markdown(rows []Row, movers Movers) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `# VPN exit hosters in the Netherlands and Germany
 
-Built %s UTC from [Red Atlas](https://atlas.redline.ac) and RIPE. Only hosters measured on at least five subnets with
-no 16 KB cut on any network tried. **Open** is the share of subnets that open from Russia; **Upstreams** counts the
-networks that carry the hoster, naming those with routes into Russia; **Registered** is where three open subnets are
-registered, which is where Google places users; **Ping from RU** is the median round trip and loss from six Russian
-home networks to an open subnet of the %d best hosters; **?** is a source that did not answer this run.
+Built %s UTC from [Red Atlas](https://atlas.redline.ac), RIPE and [Globalping](https://globalping.io). Only hosters
+measured on at least five subnets with no 16 KB cut on any network tried, ranked by their average **Place** over six
+checks of equal weight: Red Atlas's **Score** for how their subnets open from Russia, its **7 days** trend, **Ping**
+and loss from two St Petersburg home networks to an open subnet (the same probes for every hoster), the transits into
+Russia among the **Upstreams**, and whether the open subnets are **Registered** abroad, not leased and not seized
+(Google and other services place users by it). The price breaks ties. **?** is a source that did not answer this run,
+which takes the last place in its check.
 
-`, time.Now().UTC().Format("2006-01-02 15:04"), pinged)
+`, time.Now().UTC().Format("2006-01-02 15:04"))
 	var changed []string
 	for _, m := range movers.Worse {
 		changed = append(changed, fmt.Sprintf("%s −%d", m.Name, m.Worse))
@@ -26,22 +28,19 @@ home networks to an open subnet of the %d best hosters; **?** is a source that d
 		changed = append(changed, fmt.Sprintf("%s +%d", m.Name, m.Better))
 	}
 	fmt.Fprintf(&b, "Subnets that changed in a day: %s.\n\n", strings.Join(changed, ", "))
-	b.WriteString("| Hoster | Countries | Open | Measured | 7 days | Price, ₽/mo | SBP | Crypto | RU card | KYC | IP change | Upstreams | Registered | Ping from RU | Flags |\n")
-	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
-	for i, r := range rows {
-		fmt.Fprintf(&b, "| [%s](%s) | %s | %.1f%% | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
-			r.Name, r.Page, strings.Join(r.Countries, ", "), r.OpenPct, r.Measured, percent(r.Trend7), number(r.PriceRub),
-			answer(r.SBP), answer(r.Crypto), answer(r.CardRu), answer(r.KYC), answer(r.IPChange),
-			upstreamCell(r.Upstreams), registeredCell(r.Registered), pingCell(r.Ping, i < pinged), flags(r.Registered))
+	b.WriteString("| Place | Hoster | Countries | Score | Open | Measured | 7 days | Ping | Upstreams | Registered | Flags | Price, ₽/mo | SBP | Crypto | RU card | KYC | IP change |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+	for _, r := range rows {
+		fmt.Fprintf(&b, "| %.1f | [%s](%s) | %s | %.0f | %.1f%% | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
+			r.Place, r.Name, r.Page, strings.Join(r.Countries, ", "), r.Score, r.OpenPct, r.Measured, percent(r.Trend7),
+			pingCell(r.Ping), upstreamCell(r.Upstreams), registeredCell(r.Registered), flags(r.Registered),
+			number(r.PriceRub), answer(r.SBP), answer(r.Crypto), answer(r.CardRu), answer(r.KYC), answer(r.IPChange))
 	}
 	return b.String()
 }
 
-// pingCell is empty below the pinged hosters and a question mark where no probe got an answer.
-func pingCell(p *Ping, asked bool) string {
+func pingCell(p *Ping) string {
 	switch {
-	case !asked:
-		return ""
 	case p == nil:
 		return "?"
 	case p.Loss > 0:
@@ -86,12 +85,7 @@ func upstreamCell(up []int) string {
 	if up == nil {
 		return "?"
 	}
-	var named []string
-	for _, asn := range up {
-		if name, ok := transits[asn]; ok {
-			named = append(named, name)
-		}
-	}
+	named := intoRussia(up)
 	if len(named) == 0 {
 		return fmt.Sprint(len(up))
 	}

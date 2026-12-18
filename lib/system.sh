@@ -50,6 +50,34 @@ UNIT
   systemctl enable --now -q "$unit.timer"
 }
 
+# daemon <unit> <install.sh command> <description> [environment file]: the command as a service beside the panel,
+# started again whenever it ends, restarted now.
+daemon() {
+  local unit="$1" command="$2" description="$3" environment="${4:-}"
+  cat >"/etc/systemd/system/$unit.service" <<UNIT
+[Unit]
+Description=$description
+After=network-online.target x-ui.service
+Wants=network-online.target
+
+[Service]
+${environment:+EnvironmentFile=$environment}
+ExecStart=$root/install.sh $command
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable -q "$unit.service"
+  systemctl restart "$unit.service"
+}
+
 install_packages() {
   command -v apt-get >/dev/null || die "Debian or Ubuntu is required."
   apt-get update -q

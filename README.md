@@ -117,42 +117,50 @@ One shared subscription link spreads beyond the people it was meant for, and eve
 the panel. With the invite bot each person takes a client of their own: open the invite link, press Start, get the
 subscription link, whose page holds the QR code and one-tap import.
 
-1. Create a bot with [@BotFather](https://t.me/BotFather); it must not be the panel's own Telegram bot, which
-   already polls for its token.
+1. Create a bot with [@BotFather](https://t.me/BotFather). It is the admins' only bot too: `install.sh watch`
+   turns the panel's own Telegram bot off and sends its messages through this one.
 2. On the head: `INVITE_BOT_TOKEN=<token> /opt/vpn/install.sh invite-bot`. It prints the invite link,
    `https://t.me/<bot>?start=<code>`: share it with your people.
 
 A new client gets a random name (`p-1a2b3c4d`), the group `users` with every shared inbound, and the person's
-Telegram ID, so writing to the bot again (the **Моя подписка** button) returns the same subscription, and the panel's
-own bot shows them their usage. Someone the panel does not know gets nothing without the code. Running the command
+Telegram ID, so writing to the bot again (the **Моя подписка** button) returns the same subscription. Someone the panel does not know gets nothing without the code. Running the command
 again keeps the code. A leaked link needs a new code: delete `/etc/vpn-invite-bot.env` and run the command again. The
 old link then stops giving out subscriptions, the given ones keep working, and a stranger's client is disabled in the
 panel like any other.
 
 ## Watch
 
-`install.sh watch` on the head, after the invite bot, which carries the messages to the admins of the panel's own
-Telegram bot (`tgBotChatId`):
+`install.sh watch` on the head, after the invite bot, which carries every message to the admins named in the panel's
+Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so the admins have one bot.
 
-- **Every hour** every shared exit is reached from Russian home networks the way a client reaches it: HTTPS to port
-  443 with a two-segment request, through [Globalping](https://globalping.io) from every Russian home network it has
-  probes in among the federal providers and in St Petersburg (MGTS, Quantum, Beeline, MTS, Rostelecom, Ufanet,
-  Dom.ru, SkyNet, Citytelecom), plus the exit's subnet status in [Red Atlas](https://atlas.redline.ac). A
-  message comes only when a network closes or opens or Red Atlas changes its verdict. Globalping has no probes on
-  mobile networks: Red Atlas covers those for the hoster as a whole.
-- **Every morning at 09:00 Moscow time**: every exit's state with the median answer time from Russia, what Red Atlas
-  found for each exit's hoster on mobile networks (the 16 KB cut on MTS mobile and MegaFon), whether the register of
-  blocked sites ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite)) lists an exit's domain, which
-  is the SNI of every handshake, and a link to the hoster table.
+- **Every hour**, one picture, sent only when it changes:
+  - every shared exit reached the way a client reaches it, HTTPS to port 443 with a two-segment request, through
+    [Globalping](https://globalping.io) from every Russian home network it has probes in among the federal providers
+    and in St Petersburg (MGTS, Quantum, Beeline, MTS, Rostelecom, Ufanet, Dom.ru, SkyNet, Citytelecom), then pinged
+    from the same probes for the round trip and loss; the exit's node as the panel sees it (offline, Xray stopped);
+    the exit's subnet in [Red Atlas](https://atlas.redline.ac);
+  - the subscription server reached from the same networks;
+  - Red Atlas's 16 KB cut test of each exit's hoster on mobile networks (MTS, MegaFon), which Globalping has no
+    probes on;
+  - whether the register of blocked sites ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite))
+    lists an exit's domain, which is the SNI of every handshake;
+  - whose subscription has an end date or is off, who is online, the head's memory and disk.
+
+  Timings, the online count and the head's load do not count as a change; loss does when most networks see it.
+- **Every morning at 09:00 Moscow time**: the same picture, a link to the hoster table and the panel's database as
+  a file.
+- **Every login to the panel**, passed or failed, with the address it came from, as the panel logs it.
 
 ## Hoster table
 
 Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes
 `hosters.md` and `hosters.json` to the `hosters` branch. It lists the hosters in the Netherlands and Germany that Red
-Atlas measured on at least five subnets with no 16 KB cut, with the share of subnets open from Russia, the price,
-payment from Russia, KYC, IP change, the networks that carry each hoster (naming transits into Russia such as RETN or
-Arelion) and where three open subnets are registered (Google places users there), flagging leased or seized
-addresses. Red Atlas adds new hosters and re-measures subnets daily, so the table follows them.
+Atlas measured on at least five subnets with no 16 KB cut, ranked by their average place over six checks of equal
+weight: Red Atlas's score for how their subnets open from Russia, its 7-day trend, the ping and loss from two St
+Petersburg home networks (the same probes for every hoster), the transits into Russia that carry them (RETN, Arelion
+and the like), and whether their subnets are registered abroad, not leased and not seized (Google and other services
+place users by the registration). The price breaks ties; payment from Russia, KYC and IP change are listed. Red Atlas
+adds new hosters and re-measures subnets daily, so the table follows them.
 
 ## Bridge
 
@@ -241,7 +249,7 @@ To remove the panel: `x-ui uninstall`.
 | `lib/monitor.sh` | A bridge's exit check and its Telegram message. |
 | `lib/head.sh` | The people's client group, the shared inbounds read from the panel, a node joining and leaving the head. |
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
-| `lib/watch.sh` | The head's hourly exit check from Russian networks and morning device and register report. |
+| `lib/watch.sh` | The admins' messages: the hourly check from Russian networks, the morning report with the database, panel logins. |
 | `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published to the `hosters` branch by `.github/workflows/hosters.yml`. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |

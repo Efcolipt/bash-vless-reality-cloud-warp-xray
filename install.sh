@@ -8,11 +8,11 @@
 #   install.sh join-node < node's install-result.env        on the head: the node's inbounds to every person
 #   install.sh drop-node <name>                             on the head: the node and its inbounds off the head
 #   install.sh invite-bot                                   on the head: Telegram bot for personal subscriptions
-#   install.sh watch                                        on the head: hourly exit check, morning report
+#   install.sh watch                                        on the head: hourly check, morning report, panel logins
 #   install.sh update-geodata                               what the nightly timer runs
 #   install.sh check-exit                                   what a bridge's exit check runs
 #   install.sh run-invite-bot                               what the invite bot service runs
-#   install.sh check-exits | report                         what the watch timers run
+#   install.sh check-exits | report | watch-logins          what the watch timers and services run
 set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -178,5 +178,9 @@ case "${1:-}" in
     load_panel
     report
     ;;
-  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2 && exit 1 ;;
+  watch-logins)
+    load_panel
+    watch_logins
+    ;;
+  *) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p}' "$0" >&2 && exit 1 ;;
 esac

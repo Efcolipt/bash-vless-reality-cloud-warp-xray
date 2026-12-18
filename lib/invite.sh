@@ -1,7 +1,7 @@
 # Invite bot on the head: a person opens the shared link, presses Start and gets a personal subscription. The link,
 # t.me/<bot>?start=<code>, is the only gate. The new client gets a random name, the people's group with every shared
-# inbound, and the person's Telegram ID, so writing to the bot again returns the same subscription and the panel's own
-# bot knows them too. Installing again keeps the code; a new code takes deleting the env file first, and then the old
+# inbound, and the person's Telegram ID, so writing to the bot again returns the same subscription. Installing again
+# keeps the code; a new code takes deleting the env file first, and then the old
 # link stops giving out subscriptions while the given ones keep working.
 
 invite_env=/etc/vpn-invite-bot.env
@@ -29,28 +29,7 @@ install_invite_bot() {
   log "Invite bot @$bot"
   install -m 600 /dev/null "$invite_env"
   printf 'INVITE_BOT_TOKEN=%s\nINVITE_CODE=%s\n' "$INVITE_BOT_TOKEN" "$code" >"$invite_env"
-  cat >/etc/systemd/system/vpn-invite-bot.service <<UNIT
-[Unit]
-Description=Telegram bot that gives out personal VPN subscriptions
-After=network-online.target x-ui.service
-Wants=network-online.target
-
-[Service]
-EnvironmentFile=$invite_env
-ExecStart=$root/install.sh run-invite-bot
-Restart=always
-RestartSec=10
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-  systemctl daemon-reload
-  systemctl enable -q vpn-invite-bot.service
-  systemctl restart vpn-invite-bot.service
+  daemon vpn-invite-bot run-invite-bot "Telegram bot that gives out personal VPN subscriptions" "$invite_env"
   echo "Invite link: https://t.me/$bot?start=$code"
 }
 

@@ -19,6 +19,17 @@ var (
 	seizedNet = regexp.MustCompile(`(?i)SEIZED`)
 )
 
+// intoRussia names the transits among the upstreams.
+func intoRussia(up []int) []string {
+	var named []string
+	for _, asn := range up {
+		if name, ok := transits[asn]; ok {
+			named = append(named, name)
+		}
+	}
+	return named
+}
+
 // upstreams are the networks that carry any of these ASNs, from RIPEstat's view of BGP.
 func upstreams(ctx context.Context, asns []int) ([]int, error) {
 	all := []int{}
@@ -49,6 +60,11 @@ type Registration struct {
 	Countries []string `json:"countries"`
 	Leased    bool     `json:"leased"`
 	Seized    bool     `json:"seized"`
+}
+
+// abroad is a registration Google and other services take for abroad: no subnet registered in Russia, leased or seized.
+func (r Registration) abroad() bool {
+	return !slices.Contains(r.Countries, "RU") && !r.Leased && !r.Seized
 }
 
 func registration(ctx context.Context, nets []string) (Registration, error) {

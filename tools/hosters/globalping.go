@@ -3,31 +3,75 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"slices"
 	"strings"
 	"time"
 )
 
-// Ping is the round trip from Russian home networks to a hoster's subnet, the median over the probes that answered.
+// stPetersburgHomes are the probes every hoster is pinged from: Globalping gives an anonymous caller 250 probe results
+// an hour, and two for each of ~80 hosters, with a second address for the ones whose first stays silent, fit in it.
+var stPetersburgHomes = []map[string]any{{"magic": "Saint Petersburg+eyeball-network", "limit": 2}}
+
+// Ping is the round trip and loss from St Petersburg home networks to a hoster's subnet, the median over the probes
+// that answered.
 type Ping struct {
 	Ms   float64 `json:"ms"`
 	Loss float64 `json:"loss"`
 }
 
-// pingFromRussia pings the first address of an open subnet from Russian home networks through Globalping. A gateway
-// that drops pings gives no answer, which the table shows as unknown.
-func pingFromRussia(ctx context.Context, subnet string) (*Ping, error) {
-	target := strings.TrimSuffix(subnet, ".0") + ".1"
+// pingAll pings an open subnet of every hoster: the first measurement picks the probes and the rest reuse them by its
+// ID, so every hoster is timed from the same networks.
+func pingAll(ctx context.Context, rows []Row) {
+	var todo []int
+	for i, r := range rows {
+		if len(r.open) > 0 {
+			todo = append(todo, i)
+		}
+	}
+	if len(todo) == 0 {
+		return
+	}
+	var probes any = stPetersburgHomes
+	measure := func(i int) string {
+		p, id, err := pingSubnet(ctx, rows[i].open[0], probes)
+		if err != nil {
+			log.Printf("%s: %v", rows[i].Name, err)
+		}
+		rows[i].Ping = p
+		return id
+	}
+	if id := measure(todo[0]); id != "" {
+		probes = id
+	}
+	each(len(todo)-1, 4, func(k int) { measure(todo[k+1]) })
+}
+
+// pingSubnet pings a subnet's gateway, .1, or .254 where .1 drops pings; the ID is the last measurement made, whose
+// probes a later one can reuse.
+func pingSubnet(ctx context.Context, subnet string, probes any) (*Ping, string, error) {
+	base := strings.TrimSuffix(subnet, ".0")
+	var id string
+	var err error
+	for _, last := range []string{".1", ".254"} {
+		var p *Ping
+		if p, id, err = ping(ctx, base+last, probes); p != nil {
+			return p, id, nil
+		}
+	}
+	return nil, id, err
+}
+
+func ping(ctx context.Context, target string, probes any) (*Ping, string, error) {
 	var created struct {
 		ID string `json:"id"`
 	}
 	err := request{method: "POST", url: "https://api.globalping.io/v1/measurements", body: map[string]any{
-		"type": "ping", "target": target,
-		"locations":          []map[string]any{{"magic": "RU+eyeball-network", "limit": 6}},
-		"measurementOptions": map[string]any{"packets": 3},
+		"type": "ping", "target": target, "locations": probes,
+		"measurementOptions": map[string]any{"packets": 10},
 	}}.do(ctx, &created)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var result struct {
 		Status  string `json:"status"`
@@ -43,11 +87,11 @@ func pingFromRussia(ctx context.Context, subnet string) (*Ping, error) {
 	for result.Status == "" || result.Status == "in-progress" {
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return nil, created.ID, ctx.Err()
 		case <-time.After(2 * time.Second):
 		}
 		if err := getJSON(ctx, "https://api.globalping.io/v1/measurements/"+created.ID, &result); err != nil {
-			return nil, err
+			return nil, created.ID, err
 		}
 	}
 	var ms, loss []float64
@@ -58,9 +102,12 @@ func pingFromRussia(ctx context.Context, subnet string) (*Ping, error) {
 		}
 	}
 	if len(ms) == 0 {
-		return nil, errors.New(target + ": no probe got an answer")
+		return nil, created.ID, errors.New(target + ": no probe got an answer")
 	}
-	slices.Sort(ms)
-	slices.Sort(loss)
-	return &Ping{Ms: ms[len(ms)/2], Loss: loss[len(loss)/2]}, nil
+	return &Ping{Ms: median(ms), Loss: median(loss)}, created.ID, nil
+}
+
+func median(v []float64) float64 {
+	slices.Sort(v)
+	return (v[(len(v)-1)/2] + v[len(v)/2]) / 2
 }

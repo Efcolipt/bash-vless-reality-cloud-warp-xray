@@ -1,13 +1,13 @@
 // Command hosters writes the table of hosters in the Netherlands and Germany for a VPN exit reached from Russia.
 // Red Atlas measures how many of a hoster's subnets open from Russian networks, whether a connection is cut after
 // 16 KB, the price and the payment; RIPEstat and the RIPE database tell who carries the hoster's network and where its
-// subnets are registered. Writes hosters.md and hosters.json into the given folder.
+// subnets are registered; Globalping pings an open subnet from St Petersburg home networks. The hosters are ranked by
+// their average place over these checks. Writes hosters.md and hosters.json into the given folder.
 //
 //	go run ./tools/hosters <folder>
 package main
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"log"
@@ -22,6 +22,7 @@ var countries = []string{"NL", "DE"}
 
 // Row is one hoster in the table; a nil field is a source that did not answer this run.
 type Row struct {
+	Place      float64         `json:"place"`
 	Name       string          `json:"name"`
 	Page       string          `json:"page"`
 	Countries  []string        `json:"countries"`
@@ -40,10 +41,6 @@ type Row struct {
 	Ping       *Ping           `json:"ping"`
 	open       []string
 }
-
-// pinged is how many of the best hosters get a ping from Russia: Globalping gives an anonymous caller 250 probe
-// results an hour, and each ping asks six probes.
-const pinged = 20
 
 func main() {
 	log.SetFlags(0)
@@ -68,19 +65,8 @@ func main() {
 	}
 	rows := make([]Row, len(picked))
 	each(len(picked), 8, func(i int) { rows[i] = describe(ctx, picked[i]) })
-	slices.SortFunc(rows, func(a, b Row) int {
-		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(price(a), price(b)))
-	})
-	each(min(pinged, len(rows)), 4, func(i int) {
-		if len(rows[i].open) == 0 {
-			return
-		}
-		p, err := pingFromRussia(ctx, rows[i].open[0])
-		if err != nil {
-			log.Printf("%s: %v", rows[i].Name, err)
-		}
-		rows[i].Ping = p
-	})
+	pingAll(ctx, rows)
+	rank(rows)
 	movers, err := atlasMovers(ctx)
 	if err != nil {
 		log.Print(err)
@@ -130,14 +116,6 @@ func each(n, limit int, f func(int)) {
 		}()
 	}
 	wg.Wait()
-}
-
-// price sorts hosters without a known price last.
-func price(r Row) float64 {
-	if r.PriceRub == nil {
-		return 1e9
-	}
-	return *r.PriceRub
 }
 
 func write(folder string, rows []Row, movers Movers) error {
