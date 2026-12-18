@@ -141,7 +141,16 @@ Telegram bot (`tgBotChatId`):
 - **Every morning at 09:00 Moscow time**: the devices behind each subscription, most first (a personal subscription
   with many devices has been passed on), the people who joined in a day, and whether the register of blocked sites
   ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite)) lists an exit's domain, which is the SNI of
-  every handshake.
+  every handshake, and a link to the hoster table.
+
+## Hoster table
+
+Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes
+`hosters.md` and `hosters.json` to the `hosters` branch. It lists the hosters in the Netherlands and Germany that Red
+Atlas measured on at least five subnets with no 16 KB cut, with the share of subnets open from Russia, the price,
+payment from Russia, KYC, IP change, the networks that carry each hoster (naming transits into Russia such as RETN or
+Arelion) and where three open subnets are registered (Google places users there), flagging leased or seized
+addresses. Red Atlas adds new hosters and re-measures subnets daily, so the table follows them.
 
 ## Bridge
 
@@ -232,7 +241,7 @@ To remove the panel: `x-ui uninstall`.
 | `lib/head.sh` | The people's client group, the shared inbounds read from the panel, a node joining and leaving the head. |
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
 | `lib/watch.sh` | The head's hourly exit check from Russian networks and morning device and register report. |
-| `tools/hosters.sh` | The daily table of hosters in the Netherlands and Germany, published to the `hosters` branch. |
+| `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published to the `hosters` branch by `.github/workflows/hosters.yml`. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |
 | `lib/decoy.sh` | Caddy decoy site for self-steal REALITY. |

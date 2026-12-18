@@ -1,0 +1,92 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"regexp"
+	"slices"
+)
+
+// transits are networks with routes of their own into Russia, named in the table by their number.
+var transits = map[int]string{
+	9002: "RETN", 1299: "Arelion", 174: "Cogent", 6939: "HE", 2914: "NTT", 3257: "GTT", 3356: "Lumen",
+	20485: "TransTelecom", 12389: "Rostelecom", 6762: "Sparkle", 6453: "Tata",
+}
+
+var (
+	leasedNet = regexp.MustCompile(`(?i)IPXO|INTERLIR|IPBNB|BNB-NETWORK`)
+	seizedNet = regexp.MustCompile(`(?i)SEIZED`)
+)
+
+// upstreams are the networks that carry any of these ASNs, from RIPEstat's view of BGP.
+func upstreams(ctx context.Context, asns []int) ([]int, error) {
+	all := []int{}
+	for _, asn := range asns {
+		var body struct {
+			Data struct {
+				Neighbours []struct {
+					ASN  int    `json:"asn"`
+					Type string `json:"type"`
+				} `json:"neighbours"`
+			} `json:"data"`
+		}
+		if err := getJSON(ctx, fmt.Sprintf("https://stat.ripe.net/data/asn-neighbours/data.json?resource=AS%d", asn), &body); err != nil {
+			return nil, err
+		}
+		for _, n := range body.Data.Neighbours {
+			if n.Type == "left" {
+				all = append(all, n.ASN)
+			}
+		}
+	}
+	slices.Sort(all)
+	return slices.Compact(all), nil
+}
+
+// Registration is where subnets are registered in the RIPE database, which is where Google places their users.
+type Registration struct {
+	Countries []string `json:"countries"`
+	Leased    bool     `json:"leased"`
+	Seized    bool     `json:"seized"`
+}
+
+func registration(ctx context.Context, nets []string) (Registration, error) {
+	var reg Registration
+	for _, net := range nets {
+		var body struct {
+			Objects struct {
+				Object []struct {
+					Type       string `json:"type"`
+					Attributes struct {
+						Attribute []struct {
+							Name  string `json:"name"`
+							Value string `json:"value"`
+						} `json:"attribute"`
+					} `json:"attributes"`
+				} `json:"object"`
+			} `json:"objects"`
+		}
+		query := "https://rest.db.ripe.net/search.json?flags=no-referenced&type-filter=inetnum&query-string=" + url.QueryEscape(net)
+		if err := getJSON(ctx, query, &body); err != nil {
+			return Registration{}, err
+		}
+		for _, o := range body.Objects.Object {
+			if o.Type != "inetnum" {
+				continue
+			}
+			for _, a := range o.Attributes.Attribute {
+				switch a.Name {
+				case "country":
+					reg.Countries = append(reg.Countries, a.Value)
+				case "netname":
+					reg.Leased = reg.Leased || leasedNet.MatchString(a.Value)
+					reg.Seized = reg.Seized || seizedNet.MatchString(a.Value)
+				}
+			}
+		}
+	}
+	slices.Sort(reg.Countries)
+	reg.Countries = slices.Compact(reg.Countries)
+	return reg, nil
+}
