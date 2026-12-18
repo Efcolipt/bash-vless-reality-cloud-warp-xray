@@ -49,6 +49,6 @@ check_exit() {
   else
     text="🔴 $(hostname -s): the exit does not answer ($(jq -r '.error // .msg // "no answer"' <<<"$result"))"
   fi
-  curl -fsS -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
-    --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$text"
+  telegram "$TELEGRAM_BOT_TOKEN" sendMessage --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+    --data-urlencode "text=$text" >/dev/null
 }

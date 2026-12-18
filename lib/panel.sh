@@ -28,6 +28,12 @@ load_panel() {
   panel="${XUI_ACCESS_URL%/}"
 }
 
+# panel_host: the host of the panel's address, which also serves a head's subscriptions.
+panel_host() {
+  local host="${panel#*://}"
+  echo "${host%%[:/]*}"
+}
+
 # api <method> <path> [curl args]: prints the answer's obj, fails when the panel answers success: false.
 api() {
   local method="$1" path="$2"
@@ -283,7 +289,7 @@ add_inbounds() {
 # configure_subscription <host>: HTTPS (plain HTTP would leak every client key), the subscription page
 # from config/sub-theme, link names, and client auto-setup from the RoscomVPN routing profiles, which the
 # panel refreshes in the background: Happ and JSON subscriptions, Incy and Clash/Mihomo get split routing
-# (Russian sites direct, ads blocked). Sets subscription_port and subscription_base, the link without the ID.
+# (Russian sites direct, ads blocked).
 configure_subscription() {
   local settings routing=https://raw.githubusercontent.com/hydraponique/roscomvpn-routing/refs/heads/main
   log "Subscription: HTTPS, page and client auto-setup"
@@ -317,8 +323,13 @@ configure_subscription() {
     subClashRemoteDNS: true
   }')"
   api POST setting/update -H 'Content-Type: application/json' --data "$settings" >/dev/null
-  subscription_port="$(jq -r .subPort <<<"$settings")"
-  subscription_base="https://$1:$subscription_port$(jq -r .subPath <<<"$settings")"
+  set_subscription_base "$1" "$settings"
+}
+
+# set_subscription_base <host> <panel settings>: sets subscription_port and subscription_base, the link without the ID.
+set_subscription_base() {
+  subscription_port="$(jq -r .subPort <<<"$2")"
+  subscription_base="https://$1:$subscription_port$(jq -r .subPath <<<"$2")"
 }
 
 # geodata changes restart the core and drop every connection, so the refresh runs once a night.
