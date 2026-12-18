@@ -169,7 +169,7 @@ shared_exits() {
     | {address: .shareAddr, node: ($node.name // "head"),
       down: (if $node == null then null
         elif $node.status != "online" then "нет связи с панелью"
-        elif $node.xrayState != "running" then "Xray: " + (($node.xrayError // "") | if . == "" then $node.xrayState end)
+        elif $node.xrayState != "running" then "Xray: " + (($node.xrayError // "") | if . == "" then $node.xrayState else . end)
         else null end),
       domains: [.streamSettings | .realitySettings.serverNames[]?, (.tlsSettings.serverName // empty)]}]
     | group_by(.address) | map(.[0] + {domains: (map(.domains[]) | unique)})'
