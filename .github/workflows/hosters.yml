@@ -42,5 +42,5 @@ jobs:
           cp "$RUNNER_TEMP/table/hosters.md" "$RUNNER_TEMP/table/hosters.json" "$RUNNER_TEMP/branch/"
           cd "$RUNNER_TEMP/branch"
           git add hosters.md hosters.json
-          git diff --cached --quiet || git commit -q -m "chore: hosters table $(date -u +%F)"
+          git commit -q -m "chore: hosters table $(date -u +%F)"
           git push -q origin hosters

@@ -76,7 +76,10 @@ func atlasSubnets(ctx context.Context, id string) (Subnets, error) {
 	}
 	var s Subnets
 	for _, n := range body.Subnets {
-		s.ASNs = append(s.ASNs, n.ASN)
+		// Red Atlas leaves the ASN at 0 for a subnet it has not tied to a network yet.
+		if n.ASN > 0 {
+			s.ASNs = append(s.ASNs, n.ASN)
+		}
 		if n.Status == "open" && len(s.Open) < 3 {
 			s.Open = append(s.Open, n.Net)
 		}

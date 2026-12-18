@@ -105,7 +105,7 @@ invite_link() {
 # its subscription ID.
 new_subscription() {
   local sub_id inbounds
-  inbounds="$(shared_inbounds)" && [[ "$inbounds" != "[]" ]] || return 1
+  inbounds="$(api GET clients/list | shared_inbounds)" && [[ "$inbounds" != "[]" ]] || return 1
   sub_id="$(openssl rand -hex 8)"
   # Vision is what the VLESS TCP inbound needs; the panel keeps it off XHTTP and Hysteria2 per inbound.
   jq -nc --arg email "p-$(openssl rand -hex 4)" --arg sub_id "$sub_id" --argjson tg_id "$1" \

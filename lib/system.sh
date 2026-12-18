@@ -1,4 +1,4 @@
-# Server basics shared by the node and the head: packages, kernel, SSH, firewall, fail2ban.
+# Server basics shared by the node and the head: packages, kernel, SSH, firewall, fail2ban, Telegram, timers.
 
 log() { printf '\033[32m==>\033[0m %s\n' "$*"; }
 die() {
@@ -19,6 +19,36 @@ telegram() {
 
 # require_ipv4 <value> <name>: an address from the command line goes into firewall rules, which are written last.
 require_ipv4() { [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "$2 must be an IPv4 address, not '$1'."; }
+
+# resolve_ipv4 <host>: its first IPv4 address; fails when the name does not resolve.
+resolve_ipv4() { getent ahostsv4 "$1" | awk 'NR == 1 { print $1; found = 1 } END { exit !found }'; }
+
+# schedule <unit> <install.sh command> <description> <timer lines> [environment file]: the command as a oneshot
+# service on a timer, started now.
+schedule() {
+  local unit="$1" command="$2" description="$3" timer="$4" environment="${5:-}"
+  cat >"/etc/systemd/system/$unit.service" <<UNIT
+[Unit]
+Description=$description
+
+[Service]
+Type=oneshot
+${environment:+EnvironmentFile=$environment}
+ExecStart=$root/install.sh $command
+UNIT
+  cat >"/etc/systemd/system/$unit.timer" <<UNIT
+[Unit]
+Description=$description
+
+[Timer]
+$timer
+
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --now -q "$unit.timer"
+}
 
 install_packages() {
   command -v apt-get >/dev/null || die "Debian or Ubuntu is required."

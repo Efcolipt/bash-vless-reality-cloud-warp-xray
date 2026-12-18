@@ -8,28 +8,8 @@ schedule_exit_check() {
   log "Exit check every 5 minutes, changes reported to Telegram"
   install -m 600 /dev/null "$monitor_env"
   printf 'TELEGRAM_BOT_TOKEN=%s\nTELEGRAM_CHAT_ID=%s\n' "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" >"$monitor_env"
-  cat >/etc/systemd/system/vpn-exit-check.service <<UNIT
-[Unit]
-Description=Probe the bridge's exit through the panel
-
-[Service]
-Type=oneshot
-EnvironmentFile=$monitor_env
-ExecStart=$root/install.sh check-exit
-UNIT
-  cat >/etc/systemd/system/vpn-exit-check.timer <<UNIT
-[Unit]
-Description=Probe the bridge's exit every 5 minutes
-
-[Timer]
-OnBootSec=2min
-OnUnitActiveSec=5min
-
-[Install]
-WantedBy=timers.target
-UNIT
-  systemctl daemon-reload
-  systemctl enable --now -q vpn-exit-check.timer
+  schedule vpn-exit-check check-exit "Probe the bridge's exit through the panel" \
+    $'OnBootSec=2min\nOnUnitActiveSec=5min' "$monitor_env"
 }
 
 # check_exit: probes the exit outbound for real and messages Telegram when the result differs from the last run.

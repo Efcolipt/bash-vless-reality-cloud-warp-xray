@@ -10,8 +10,8 @@ As root on a fresh Debian 12/13 or Ubuntu 24.04 server.
 apt-get update && apt-get install -y git && git clone --depth 1 https://github.com/Efcolipt/bash-vless-reality-cloud-warp-xray.git /opt/vpn && /opt/vpn/install.sh node vpn.example.com "ssh-ed25519 AAAA... you@laptop"
 ```
 
-**Exit and bridge**, a node abroad that only a node in the users' country talks to (see [Bridge](#bridge)). The
-exit first, with the bridge's IP; it prints the link the bridge needs:
+**Exit and bridge**, a node abroad that only a node in Russia talks to (see [Bridge](#bridge)). The exit first, with
+the bridge's IP; it prints the link the bridge needs:
 
 ```bash
 apt-get update && apt-get install -y git && git clone --depth 1 https://github.com/Efcolipt/bash-vless-reality-cloud-warp-xray.git /opt/vpn && /opt/vpn/install.sh exit de.example.com <bridge ip> "ssh-ed25519 AAAA... you@laptop"
@@ -37,7 +37,7 @@ stop working; the new access line is printed at once and kept in `/root/vpn-ssh.
 The install runs as a systemd unit and the terminal only follows `/root/vpn-install.log`, so a dropped SSH session
 does not stop it: read the log from the hoster's console or after logging in again.
 
-Optional variables, set before the command (`COUNTRY=ir /opt/vpn/install.sh node …`):
+Optional variables, set before the command (`HEAD_IP=203.0.113.1 /opt/vpn/install.sh node …`):
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -45,7 +45,6 @@ Optional variables, set before the command (`COUNTRY=ir /opt/vpn/install.sh node
 | `XUI_ACME_EMAIL` | none | Email for Let's Encrypt notices. |
 | `SSH_USER`, `SSH_PORT` | random | The new SSH user and port, so you know them before the session that started the install drops. |
 | `HEAD_IP` | none | The head's IP: the node's panel answers only it, and the subscription port stays closed. |
-| `COUNTRY` | `ru` | The users' country code: its sites leave a bridge directly and a node through WARP; what it blocks (`<code>-blocked` in the panel's `geosite_<CODE>.dat` / `geoip_<CODE>.dat`, shipped for RU) and Telegram always leave abroad. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | A bridge probes its exit every 5 minutes and tells this chat when the exit stops or starts answering. |
 
 ## What a node gets
@@ -77,10 +76,11 @@ renewals.
   tunnel), Incy as an autorouting profile, Clash/Mihomo inside the YAML, JSON subscriptions embedded.
 - **Routing on the server**, in order: private addresses and BitTorrent blocked; `anthropic.com`, `claude.ai`,
   `statsig.com`, `sentry.io`, `githubusercontent.com` direct (before the ad filter, which contains
-  `statsig.anthropic.com`); ads blocked, plus the country's own ad list; OpenAI through Cloudflare WARP, because
-  it refuses many hosting addresses; what the users' country blocks (`<code>-blocked`) and Telegram direct, never
-  through WARP; the sites of the users' country (`COUNTRY`) through WARP, because many of them refuse foreign
-  hosting addresses. Spotify, Reddit, NVIDIA and others stay direct: through WARP they time out or stall.
+  `statsig.anthropic.com`); ads blocked, plus runetfreedom's Russian ad list; OpenAI through Cloudflare WARP,
+  because it refuses many hosting addresses; what Russia blocks (`ru-blocked` in the panel's `geosite_RU.dat` /
+  `geoip_RU.dat`) and Telegram direct, never through WARP; Russian sites (`geosite:category-ru`, `geoip:ru`) through
+  WARP, because many of them refuse foreign hosting addresses. Spotify, Reddit, NVIDIA and others stay direct: through
+  WARP they time out or stall.
   WARP dials Cloudflare's IPv4 endpoint: by name the core can pick the AAAA, which never answers.
 - **System.** Packages and the kernel upgraded first (the summary asks for a reboot when the kernel changed), BBR
   with fq and buffers sized for QUIC, MPTCP off (Go listens with it by default, and listening IPv4 MPTCP sockets
@@ -124,9 +124,10 @@ subscription link, whose page holds the QR code and one-tap import.
 
 A new client gets a random name (`p-1a2b3c4d`), the group `users` with every shared inbound, and the person's
 Telegram ID, so writing to the bot again (the **Моя подписка** button) returns the same subscription, and the panel's
-own bot shows them their usage. Someone the panel does not know gets nothing without the code. Running the command again keeps the code. A
-leaked link needs a new code: delete `/etc/vpn-invite-bot.env` and run the command again. The old link then stops
-giving out subscriptions, the given ones keep working, and a stranger's client is disabled in the panel like any other.
+own bot shows them their usage. Someone the panel does not know gets nothing without the code. Running the command
+again keeps the code. A leaked link needs a new code: delete `/etc/vpn-invite-bot.env` and run the command again. The
+old link then stops giving out subscriptions, the given ones keep working, and a stranger's client is disabled in the
+panel like any other.
 
 ## Watch
 
@@ -154,11 +155,10 @@ addresses. Red Atlas adds new hosters and re-measures subnets daily, so the tabl
 
 ## Bridge
 
-Some providers block the address of a foreign server for their subscribers within days. A bridge is a node in the
-users' own country: users connect to its domestic address, the country's sites (`geosite:category-<COUNTRY>`,
-`geoip:<COUNTRY>`) leave from it directly and see a local address, and everything else, including what the
-country blocks and Telegram, goes on to the exit node over VLESS REALITY. The exit keeps its own routing (WARP, exceptions). Set `COUNTRY` to a code that has both lists
-in the geodata (`ru`, `ir`, …).
+Some providers block the address of a foreign server for their subscribers within days. A bridge is a node in
+Russia: users connect to its Russian address, Russian sites (`geosite:category-ru`, `geoip:ru`) leave from it
+directly and see a local address, and everything else, including what Russia blocks and Telegram, goes on to the exit
+node over VLESS REALITY. The exit keeps its own routing (WARP, exceptions).
 
 Providers block by address, whatever the SNI, and an address that carries many users' traffic goes first. So the
 exit's address must never reach a subscription: users get the bridge, and the exit answers the bridge alone.

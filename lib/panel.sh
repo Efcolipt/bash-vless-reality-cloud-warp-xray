@@ -85,38 +85,38 @@ configure_xray() {
       }]
     }
   }' <<<"$warp")"
-  # The users' own sites go through WARP: many of them refuse foreign hosting addresses.
+  # Russian sites go through WARP: many of them refuse foreign hosting addresses.
   api POST xray/update --data-urlencode "xraySetting=$(jq -c --argjson warp "$warp_outbound" \
-    --argjson country_rules "$(country_rules warp direct)" '.outbounds += [$warp] | .routing.rules += $country_rules' \
+    --argjson russia_rules "$(russia_rules warp direct)" '.outbounds += [$warp] | .routing.rules += $russia_rules' \
     "$root/config/xray-template.json")" >/dev/null
 }
 
-# country_rules <outbound for the country's sites> <outbound for what the country blocks>: routing rules for
-# $country. Its blocklists come from the panel's geosite_<CODE>.dat and geoip_<CODE>.dat (3x-ui ships
-# runetfreedom's for RU) and join only when those files carry a "<code>-blocked" category: Xray refuses to start
-# on a missing one. Blocked sites and Telegram never go through WARP or a domestic bridge, which the country cuts.
-country_rules() {
-  local own="$1" away="$2" code="${country^^}" geodata=/usr/local/x-ui/bin site="" ip="" ads=""
+# russia_rules <outbound for Russian sites> <outbound for what Russia blocks>: routing rules for users in Russia. The
+# blocklists come from the panel's geosite_RU.dat and geoip_RU.dat (3x-ui ships runetfreedom's) and join only when
+# those files carry the ru-blocked category: Xray refuses to start on a missing one. Blocked sites and Telegram never
+# go through WARP or a Russian bridge, which Russia cuts.
+russia_rules() {
+  local own="$1" away="$2" geodata=/usr/local/x-ui/bin site="" ip="" ads=""
   # The files keep category names upper-case; Xray matches them in any case.
-  grep -aqis -- "$country-blocked" "$geodata/geosite_$code.dat" && site="ext:geosite_$code.dat:$country-blocked"
-  grep -aqis -- "$country-blocked" "$geodata/geoip_$code.dat" && ip="ext:geoip_$code.dat:$country-blocked"
-  grep -aqis -- "category-ads-all" "$geodata/geosite_$code.dat" && ads="ext:geosite_$code.dat:category-ads-all"
-  jq -nc --arg country "$country" --arg own "$own" --arg away "$away" --arg site "$site" --arg ip "$ip" --arg ads "$ads" '[
+  grep -aqis -- ru-blocked "$geodata/geosite_RU.dat" && site="ext:geosite_RU.dat:ru-blocked"
+  grep -aqis -- ru-blocked "$geodata/geoip_RU.dat" && ip="ext:geoip_RU.dat:ru-blocked"
+  grep -aqis -- category-ads-all "$geodata/geosite_RU.dat" && ads="ext:geosite_RU.dat:category-ads-all"
+  jq -nc --arg own "$own" --arg away "$away" --arg site "$site" --arg ip "$ip" --arg ads "$ads" '[
     (if $ads != "" then { type: "field", domain: [$ads], outboundTag: "blocked" } else empty end),
     { type: "field", ip: ([$ip | select(. != "")] + ["geoip:telegram"]), outboundTag: $away },
     (if $site != "" then { type: "field", domain: [$site], outboundTag: $away } else empty end),
-    { type: "field", domain: ["geosite:category-" + $country], outboundTag: $own },
-    { type: "field", ip: ["geoip:" + $country], outboundTag: $own }
+    { type: "field", domain: ["geosite:category-ru"], outboundTag: $own },
+    { type: "field", ip: ["geoip:ru"], outboundTag: $own }
   ]'
 }
 
-# configure_bridge <vless REALITY link of a client on the exit server>: users reach this server's domestic
-# address, which blocks of foreign hosting addresses cannot cut. Sites of the bridge's country leave from it
-# directly; everything else goes on to the exit, the first outbound and so the default. The template's
-# exceptions leave through the exit too, and WARP stays the exit's business.
+# configure_bridge <vless REALITY link of a client on the exit server>: users reach this server's Russian address,
+# which blocks of foreign hosting addresses cannot cut. Russian sites leave from it directly; everything else goes on
+# to the exit, the first outbound and so the default. The template's exceptions leave through the exit too, and WARP
+# stays the exit's business.
 configure_bridge() {
   local link="$1" rest host_port query exit_outbound
-  log "Bridge routing: geosite:category-$country and geoip:$country direct, the rest through the exit"
+  log "Bridge routing: geosite:category-ru and geoip:ru direct, the rest through the exit"
   [[ "$link" == vless://*security=reality* ]] || die "The exit must be a vless:// REALITY link."
   rest="${link#vless://}"
   host_port="${rest#*@}"
@@ -143,14 +143,17 @@ configure_bridge() {
     }
   }')"
   api POST xray/update --data-urlencode "xraySetting=$(jq -c --argjson exit "$exit_outbound" \
-    --argjson country_rules "$(country_rules direct exit)" '
+    --argjson russia_rules "$(russia_rules direct exit)" '
     .outbounds = [$exit] + .outbounds
     | .routing.rules = [
         .routing.rules[]
         | select(.outboundTag != "warp")
         | if .outboundTag == "direct" then .outboundTag = "exit" else . end
-      ] + $country_rules' "$root/config/xray-template.json")" >/dev/null
+      ] + $russia_rules' "$root/config/xray-template.json")" >/dev/null
 }
+
+# The client every install creates on its inbounds: the bridge's identity on an exit, the first person on a node.
+installer_client=admin
 
 # add_inbounds <domain> <node | exit | bridge>: inbounds that share one client "admin", all three on a node and
 # VLESS REALITY alone on an exit or a bridge; sets sub_id, its subscription ID.
@@ -158,17 +161,19 @@ add_inbounds() {
   local domain="$1" mode="$2" inbounds="VLESS REALITY $reality_port" server_ip flag uuid hysteria_auth
   [[ "$mode" != node ]] || inbounds+=", XHTTP REALITY $xhttp_port, Hysteria2 $hysteria_port"
   log "Inbounds: $inbounds"
-  server_ip="$(getent ahostsv4 "$domain" | awk 'NR == 1 { print $1 }')"
+  server_ip="$(resolve_ipv4 "$domain")"
   # Link names start with the flag of the country this server is in, as Cloudflare places it.
   flag="$(curl -fsS -m 15 https://www.cloudflare.com/cdn-cgi/trace | sed -n 's/^loc=//p' |
-    jq -Rr 'explode | map(. + 127397) | implode')"
+    jq -Rre 'select(test("^[A-Z]{2}$")) | explode | map(. + 127397) | implode')" ||
+    die "Cloudflare did not tell this server's country, which names the links."
   uuid="$(api GET server/getNewUUID | jq -r .uuid)"
   sub_id="$(openssl rand -hex 8)"
   hysteria_auth="$(openssl rand -hex 16)"
 
   inbound_client() {
-    jq -nc --arg flow "$1" --arg id "$uuid" --arg auth "$hysteria_auth" --arg sub_id "$sub_id" '{
-      email: "admin", id: $id, auth: $auth, flow: $flow, subId: $sub_id,
+    jq -nc --arg email "$installer_client" --arg flow "$1" --arg id "$uuid" --arg auth "$hysteria_auth" \
+      --arg sub_id "$sub_id" '{
+      email: $email, id: $id, auth: $auth, flow: $flow, subId: $sub_id,
       enable: true, limitIp: 0, totalGB: 0, expiryTime: 0, tgId: 0, comment: "", reset: 0
     }'
   }
@@ -338,27 +343,8 @@ set_subscription_base() {
 # geodata changes restart the core and drop every connection, so the refresh runs once a night.
 schedule_geodata() {
   log "Nightly geodata refresh"
-  cat >/etc/systemd/system/vpn-geodata.service <<UNIT
-[Unit]
-Description=Refresh Xray geodata through the 3x-ui panel
-
-[Service]
-Type=oneshot
-ExecStart=$root/install.sh update-geodata
-UNIT
-  cat >/etc/systemd/system/vpn-geodata.timer <<UNIT
-[Unit]
-Description=Refresh Xray geodata every night
-
-[Timer]
-OnCalendar=*-*-* 04:00 Europe/Moscow
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-UNIT
-  systemctl daemon-reload
-  systemctl enable --now -q vpn-geodata.timer
+  schedule vpn-geodata update-geodata "Refresh Xray geodata through the 3x-ui panel" \
+    $'OnCalendar=*-*-* 04:00 Europe/Moscow\nPersistent=true'
   update_geodata
 }
 
