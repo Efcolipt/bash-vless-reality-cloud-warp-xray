@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -88,39 +88,39 @@
   {{ if .announce }}<section class="announce"><p>{{ .announce }}</p></section>{{ end }}
 
   <section aria-labelledby="usage-title">
-    <h2 id="usage-title" data-text="usage">Подписка</h2>
+    <h2 id="usage-title">Subscription</h2>
     <dl>
-      <div><dt data-text="used">Использовано</dt><dd id="used">{{ .used }}</dd></div>
-      <div><dt data-text="left">Осталось</dt><dd id="left">{{ .remained }}</dd></div>
-      <div><dt data-text="expires">Действует до</dt><dd id="expires"></dd></div>
+      <div><dt>Used</dt><dd id="used">{{ .used }}</dd></div>
+      <div><dt>Left</dt><dd id="left">{{ .remained }}</dd></div>
+      <div><dt>Valid until</dt><dd id="expires"></dd></div>
     </dl>
   </section>
 
   <section aria-labelledby="apps-title">
-    <h2 id="apps-title" data-text="add">Добавить в приложение</h2>
+    <h2 id="apps-title">Add to an app</h2>
     <div class="apps" id="apps"></div>
   </section>
 
   <section aria-labelledby="link-title">
-    <h2 id="link-title" data-text="link">Ссылка подписки</h2>
+    <h2 id="link-title">Subscription link</h2>
     <div class="link">
       <code id="sub-url">{{ .subUrl }}</code>
       <span class="copy">
-        <button type="button" class="copy-button" command="--copy" commandfor="sub-url" data-text="copy" aria-label="Скопировать ссылку подписки">Копировать</button>
+        <button type="button" class="copy-button" command="--copy" commandfor="sub-url" aria-label="Copy the subscription link">Copy</button>
         <span class="tip" role="status"></span>
       </span>
     </div>
   </section>
 
   <section aria-labelledby="help-title">
-    <h2 id="help-title" data-text="help">Как подключиться</h2>
-    <details><summary>Android</summary><p data-text="android">Установите Happ или v2rayNG и нажмите кнопку приложения выше.</p></details>
-    <details><summary>iPhone / iPad</summary><p data-text="ios">Установите Happ из App Store и нажмите «Happ» выше.</p></details>
-    <details><summary>Windows / macOS / Linux</summary><p data-text="desktop">Установите Happ или Throne, скопируйте ссылку и добавьте её как подписку.</p></details>
-    <details><summary data-text="trouble">Не подключается</summary><p data-text="troubleText">Обновите подписку и приложение до последней версии, затем выберите другой сервер из списка.</p></details>
+    <h2 id="help-title">How to connect</h2>
+    <details><summary>Android</summary><p>Install Happ or v2rayNG and tap the app button above.</p></details>
+    <details><summary>iPhone / iPad</summary><p>Install Happ from the App Store and tap “Happ” above.</p></details>
+    <details><summary>Windows / macOS / Linux</summary><p>Install Happ or Throne, copy the link and add it as a subscription.</p></details>
+    <details><summary>Cannot connect</summary><p>Update the subscription and the app to the latest version, then pick another server from the list.</p></details>
   </section>
 
-  {{ if .subSupportUrl }}<p class="support"><a href="{{ .subSupportUrl }}" rel="noopener" data-text="support">Поддержка</a></p>{{ end }}
+  {{ if .subSupportUrl }}<p class="support"><a href="{{ .subSupportUrl }}" rel="noopener">Support</a></p>{{ end }}
 </main>
 
 <script>
@@ -132,27 +132,10 @@
     totalByte: {{ .totalByte }},
   };
 
-  // The markup carries the Russian text; English replaces it when the browser is not Russian.
-  const english = !navigator.language.toLowerCase().startsWith("ru");
-  const text = english ? {
-    usage: "Subscription", used: "Used", left: "Left", expires: "Valid until", add: "Add to an app",
-    link: "Subscription link", copy: "Copy", copyLabel: "Copy the subscription link", help: "How to connect",
-    support: "Support", trouble: "Cannot connect",
-    android: "Install Happ or v2rayNG and tap the app button above.",
-    ios: "Install Happ from the App Store and tap “Happ” above.",
-    desktop: "Install Happ or Throne, copy the link and add it as a subscription.",
-    troubleText: "Update the subscription and the app to the latest version, then pick another server from the list.",
+  const text = {
     online: "Connected now", offline: "Active", disabled: "Disabled", unlimited: "unlimited",
     copied: "Copied", copyFailed: "Copy failed",
-  } : {
-    online: "Подключено сейчас", offline: "Активна", disabled: "Отключена", unlimited: "без ограничений",
-    copied: "Скопировано", copyFailed: "Не удалось скопировать",
   };
-  if (english) {
-    document.documentElement.lang = "en";
-    for (const element of document.querySelectorAll("[data-text]")) element.textContent = text[element.dataset.text];
-    document.querySelector(".copy-button").setAttribute("aria-label", text.copyLabel);
-  }
 
   const status = document.getElementById("status");
   status.textContent = text[status.dataset.state];
