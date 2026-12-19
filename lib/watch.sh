@@ -77,7 +77,7 @@ watch_nodes() {
 morning_report() {
   local table folder files admin
   table="$(git -C "$root" remote get-url origin)"
-  tell_admins "$1" "☀️ <b>Сводка VPN</b>"$'\n'"$(picture_text)"$'\n'"📊 <a href=\"${table%.git}/blob/hosters/hosters.md\">Хостеры NL/DE</a>" ||
+  tell_admins "$1" "☀️ <b>Сводка VPN</b>"$'\n'"$(picture_text)"$'\n'"📊 <a href=\"${table%.git}/releases/latest\">Хостеры NL/DE</a>" ||
     return
   folder="$(mktemp -d)"
   # The panel names the file by its address and the time.

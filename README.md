@@ -155,16 +155,24 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
 
 ## Hoster table
 
-Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes
-`hosters.md` and `hosters.json` to the `hosters` branch. A hoster is judged only on its subnets that MaxMind (through
-RIPEstat) places in the Netherlands or Germany, since a hoster in several countries has most of them elsewhere. Listed
-are the hosters with at least five such subnets measured by Red Atlas and no 16 KB cut, ranked by their average place
-over six checks of equal weight: the share of those subnets open from Russia (the lower end of its 95 % interval, so a
-few subnets weigh less), Red Atlas's 7-day trend, the ping and loss from two St Petersburg home networks (the same
-probes for every hoster), the transits into Russia that carry them (RETN, Arelion and the like), and whether their
-open subnets are registered abroad, not leased and not seized (Google and other services place users by the
-registration). The price breaks ties; payment from Russia, KYC and IP change are listed. Red Atlas adds new hosters and
-re-measures subnets daily, so the table follows them.
+Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes the
+table as a release, `hosters-<date>`, with `hosters.md` and `hosters.json` attached; `releases/latest` is always
+today's. Every hoster Red Atlas lists abroad in the Netherlands or Germany is in it, judged only on its subnets that
+MaxMind (through RIPEstat) places there, since a hoster in several countries has most of them elsewhere.
+
+The sources: [Red Atlas](https://atlas.redline.ac/method/) (TLS and SSH handshakes to live addresses of every /24 from
+RIPE Atlas and Globalping probes in Russia, and the 16 KB cut test from its mobile points), RIPEstat (location, BGP
+neighbours, RPKI), the RIPE database (registration, leased or seized ranges, geofeeds), Globalping (ping and loss from
+St Petersburg home networks), Russia's register of blocked addresses as antifilter.download sums it up, and Spamhaus
+DROP.
+
+A hoster with a 16 KB cut on any network Red Atlas tried, with a subnet or network on Spamhaus DROP, or with fewer than
+five subnets measured in the two countries is listed under **Not ranked** with the reason. The rest get a score out of
+100: each check spreads the day's hosters from its worst value to its best (an unknown one counts as the worst) and adds
+its weight: 25 the share of live addresses that open from Russia (the lower end of its 95 % interval, so a few subnets
+weigh less), 15 the share of subnets the register does not hold, 10 ping, 5 loss, 10 Red Atlas's 7-day trend, 10 a
+registration abroad that is neither leased nor seized, 5 a geofeed that places the subnet in the two countries, 5 the
+transits into Russia (RETN, Arelion and the like), 5 RPKI, 5 the price and 5 the ways to pay from Russia.
 
 ## Bridge
 
@@ -254,7 +262,7 @@ To remove the panel: `x-ui uninstall`.
 | `lib/head.sh` | The people's client group, the shared inbounds read from the panel, a node joining and leaving the head. |
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
 | `lib/watch.sh` | The admins' messages: the hourly check from Russian networks, the morning report with the database, panel logins. |
-| `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published to the `hosters` branch by `.github/workflows/hosters.yml`. |
+| `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published as a daily release by `.github/workflows/hosters.yml`. |
 | `tests/run.sh` | The watch, a bridge's exit outbound and exit check, and `share-address` against canned answers; `.github/workflows/shell.yml` runs it on Debian 12 for every pull request that touches the scripts. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |

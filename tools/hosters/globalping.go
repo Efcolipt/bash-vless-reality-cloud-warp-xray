@@ -117,7 +117,7 @@ func ping(ctx context.Context, target string, probes any) (*Ping, string, error)
 			return nil, created.ID, ctx.Err()
 		case <-time.After(2 * time.Second):
 		}
-		if err := getJSON(ctx, "https://api.globalping.io/v1/measurements/"+created.ID, &result); err != nil {
+		if err := get(ctx, "https://api.globalping.io/v1/measurements/"+created.ID, &result); err != nil {
 			return nil, created.ID, err
 		}
 	}

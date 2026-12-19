@@ -28,19 +28,14 @@ jobs:
         run: go run . "$RUNNER_TEMP/table"
       - name: Show the table
         run: head -n 30 "$RUNNER_TEMP/table/hosters.md"
-      - name: Publish to the hosters branch
+      # The table is the release's notes and both files its assets; releases/latest is always today's.
+      - name: Publish a release
         if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code origin hosters >/dev/null; then
-            git fetch -q origin hosters
-            git worktree add -q -B hosters "$RUNNER_TEMP/branch" origin/hosters
-          else
-            git worktree add -q --orphan -b hosters "$RUNNER_TEMP/branch"
-          fi
-          cp "$RUNNER_TEMP/table/hosters.md" "$RUNNER_TEMP/table/hosters.json" "$RUNNER_TEMP/branch/"
-          cd "$RUNNER_TEMP/branch"
-          git add hosters.md hosters.json
-          git commit -q -m "chore: hosters table $(date -u +%F)"
-          git push -q origin hosters
+          day="$(date -u +%F)"
+          # A second run on the same day replaces that day's release.
+          gh release delete "hosters-$day" --cleanup-tag --yes 2>/dev/null || :
+          gh release create "hosters-$day" "$RUNNER_TEMP/table/hosters.md" "$RUNNER_TEMP/table/hosters.json" \
+            --title "Hosters $day" --notes-file "$RUNNER_TEMP/table/hosters.md" --latest

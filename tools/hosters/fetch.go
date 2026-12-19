@@ -91,9 +91,14 @@ func (r request) once(ctx context.Context, v any) error {
 	case resp.StatusCode >= 300:
 		return fmt.Errorf("%s: %s", r.url, resp.Status)
 	}
+	// A list or a CSV is read as it is.
+	if raw, ok := v.(*[]byte); ok {
+		*raw, err = io.ReadAll(resp.Body)
+		return err
+	}
 	return json.NewDecoder(resp.Body).Decode(v)
 }
 
-func getJSON(ctx context.Context, url string, v any) error {
+func get(ctx context.Context, url string, v any) error {
 	return request{url: url}.do(ctx, v)
 }
