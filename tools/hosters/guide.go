@@ -76,8 +76,8 @@ func (r Row) trafficPolicy() string {
 	if r.Guide != nil && r.Guide.FUP != "" && r.Guide.FUP != "unknown" {
 		return r.Guide.FUP
 	}
-	if r.Site != nil && r.Site.Traffic != nil {
-		return r.Site.Traffic.Policy
+	if r.Facts != nil && r.Facts.Traffic != nil {
+		return r.Facts.Traffic.Policy
 	}
 	return ""
 }
@@ -156,7 +156,7 @@ func (r Row) hourlyCell() string {
 	if r.Guide != nil && r.Guide.Hourly != nil {
 		return yesNo(r.Guide.Hourly)
 	}
-	return r.Site.siteHourly()
+	return r.Facts.siteHourly()
 }
 
 func (r Row) ipChangeCell() string {
@@ -166,21 +166,21 @@ func (r Row) ipChangeCell() string {
 	if r.Guide != nil && r.Guide.IPChange != "" {
 		return cell(r.Guide.IPChange)
 	}
-	return r.Site.siteIPChange()
+	return r.Facts.siteIPChange()
 }
 
 func (r Row) kycCell() string {
 	if a := answer(r.KYC); a != "" {
 		return a
 	}
-	return r.Site.siteKYC()
+	return r.Facts.siteKYC()
 }
 
 func (r Row) vpnCell() string {
 	if r.Guide != nil && r.Guide.VPNReady != nil {
 		return yesNo(r.Guide.VPNReady)
 	}
-	return r.Site.siteVPN()
+	return r.Facts.siteVPN()
 }
 
 func (r Row) trafficCell() string { return strings.ReplaceAll(r.trafficPolicy(), "_", " ") }
@@ -215,12 +215,12 @@ func isTrue(b *bool) bool { return b != nil && *b }
 // ways are the ways to pay that Red Atlas, HosterGuide or the hoster's site name; known is whether any of them says
 // anything about payment.
 func (r Row) ways() (names []string, known bool) {
-	site := r.Site != nil && r.Site.Payment != nil
+	site := r.Facts != nil && r.Facts.Payment != nil
 	known = site || r.Guide != nil && len(r.Guide.Payment) > 0
 	for _, way := range payWays {
 		atlas := way.atlas(r.Hoster)
 		known = known || atlas != ""
-		if atlas != "" && atlas != "no" || site && way.site(r.Site) ||
+		if atlas != "" && atlas != "no" || site && way.site(r.Facts) ||
 			r.Guide != nil && slices.ContainsFunc(way.guide, func(code string) bool { return slices.Contains(r.Guide.Payment, code) }) {
 			names = append(names, way.name)
 		}
@@ -258,8 +258,8 @@ func (r Row) price() *float64 {
 		return r.PriceRub
 	case r.Guide != nil && r.Guide.MinPriceRub != nil:
 		return r.Guide.MinPriceRub
-	case r.Site != nil && r.Site.Price != nil:
-		return r.Site.Price.Rub
+	case r.Facts != nil && r.Facts.Price != nil:
+		return r.Facts.Price.Rub
 	}
 	return nil
 }
@@ -269,8 +269,8 @@ func (r Row) priceCell() string {
 	var parts []string
 	if r.Price != nil && r.Price.Amount > 0 {
 		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", r.Price.Amount, r.Price.Currency, r.Price.Plan)))
-	} else if r.Site != nil && r.Site.Price != nil {
-		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", r.Site.Price.Amount, r.Site.Price.Currency, r.Site.Price.Plan)))
+	} else if r.Facts != nil && r.Facts.Price != nil {
+		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", r.Facts.Price.Amount, r.Facts.Price.Currency, r.Facts.Price.Plan)))
 	}
 	if rub := r.price(); rub != nil {
 		parts = append(parts, fmt.Sprintf("%.0f ₽", *rub))

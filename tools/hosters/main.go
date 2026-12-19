@@ -52,7 +52,7 @@ type Row struct {
 	RPKI       string        `json:"rpki"`
 	Card
 	Guide      *Guide        `json:"hosterguide"`
-	Site       *Site         `json:"site_facts"`
+	Facts      *Site         `json:"site_facts"`
 	Upstreams  []int         `json:"upstreams"`
 	Registered *Registration `json:"registered"`
 	Ping       *Ping         `json:"ping"`
@@ -133,7 +133,7 @@ func main() {
 		if g := slices.IndexFunc(gs, func(g Guide) bool { return g.of(rows[i].Hoster) }); g >= 0 {
 			rows[i].Guide = &gs[g]
 		}
-		rows[i].Site = read[rows[i].ID]
+		rows[i].Facts = read[rows[i].ID]
 	}
 	// HosterGuide's hosters in the countries that Red Atlas does not list are shown, unranked.
 	for _, g := range gs {
