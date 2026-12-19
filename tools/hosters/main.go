@@ -1,7 +1,7 @@
 // Command hosters writes the table of hosters in the Netherlands and Germany for a VPN exit reached from Russia.
-// Red Atlas measures how many of a hoster's subnets open from Russian networks, whether a connection is cut after
-// 16 KB, the price and the payment; RIPEstat and the RIPE database tell who carries the hoster's network and where its
-// subnets are registered; Globalping pings an open subnet from St Petersburg home networks. The hosters are ranked by
+// Red Atlas measures which of a hoster's subnets open from Russian networks, whether a connection is cut after 16 KB,
+// the price and the payment; RIPEstat tells which subnets are in the countries and who carries them, the RIPE database
+// where they are registered; Globalping pings an open one from St Petersburg home networks. The hosters are ranked by
 // their average place over these checks. Writes hosters.md and hosters.json into the given folder.
 //
 //	go run ./tools/hosters <folder>
@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,26 +21,27 @@ import (
 
 var countries = []string{"NL", "DE"}
 
-// Row is one hoster in the table; a nil field is a source that did not answer this run.
+// Row is Red Atlas's hoster with what was measured on its subnets in the countries: Measured is how many Red Atlas has
+// a verdict on and Open how many of them open from Russia. A nil field is a source that did not answer this run.
 type Row struct {
-	Place      float64         `json:"place"`
-	Name       string          `json:"name"`
-	Page       string          `json:"page"`
-	Countries  []string        `json:"countries"`
-	OpenPct    float64         `json:"open_pct"`
-	Measured   int             `json:"measured"`
-	Score      float64         `json:"score"`
-	Trend7     *float64        `json:"trend7"`
-	PriceRub   *float64        `json:"price_rub"`
-	SBP        json.RawMessage `json:"sbp"`
-	Crypto     json.RawMessage `json:"crypto"`
-	CardRu     json.RawMessage `json:"card_ru"`
-	KYC        json.RawMessage `json:"kyc"`
-	IPChange   json.RawMessage `json:"ip_change"`
-	Upstreams  []int           `json:"upstreams"`
-	Registered *Registration   `json:"registered"`
-	Ping       *Ping           `json:"ping"`
+	Hoster
+	Place      float64       `json:"place"`
+	Page       string        `json:"page"`
+	Open       int           `json:"open"`
+	Measured   int           `json:"measured"`
+	Upstreams  []int         `json:"upstreams"`
+	Registered *Registration `json:"registered"`
+	Ping       *Ping         `json:"ping"`
 	open       []string
+}
+
+// openShare is the share of the subnets that open from Russia at the lower end of its 95 % Wilson interval, so a
+// hoster measured on a few subnets ranks below one measured on many with the same share.
+func (r Row) openShare() float64 {
+	const z = 1.96
+	n := float64(r.Measured)
+	p := float64(r.Open) / n
+	return (p + z*z/(2*n) - z*math.Sqrt(p*(1-p)/n+z*z/(4*n*n))) / (1 + z*z/n)
 }
 
 func main() {
@@ -54,10 +56,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Abroad in one of the countries, enough subnets to judge, and no 16 KB cut on any network Red Atlas tried.
+	// Abroad in one of the countries and no 16 KB cut on any network Red Atlas tried.
 	var picked []Hoster
 	for _, h := range all {
-		if h.Abroad && h.Measured >= 5 && !h.Cut.HasCut && slices.ContainsFunc(h.Countries, func(c string) bool {
+		if h.Abroad && !h.Cut.HasCut && slices.ContainsFunc(h.Countries, func(c string) bool {
 			return slices.Contains(countries, c)
 		}) {
 			picked = append(picked, h)
@@ -65,6 +67,8 @@ func main() {
 	}
 	rows := make([]Row, len(picked))
 	each(len(picked), 8, func(i int) { rows[i] = describe(ctx, picked[i]) })
+	// Enough subnets in the countries to judge.
+	rows = slices.DeleteFunc(rows, func(r Row) bool { return r.Measured < 5 })
 	pingAll(ctx, rows)
 	rank(rows)
 	movers, err := atlasMovers(ctx)
@@ -76,25 +80,36 @@ func main() {
 	}
 }
 
-// describe adds to Red Atlas's row who carries the hoster and where three of its open subnets are registered.
+// describe measures the hoster on its subnets in the countries: how many open from Russia, who carries them, and
+// where three open ones are registered. A source down leaves the row unmeasured, and the table drops it.
 func describe(ctx context.Context, h Hoster) Row {
-	row := Row{
-		Name: h.Name, Page: "https://atlas.redline.ac" + h.URL, Countries: h.Countries, OpenPct: h.OpenPct,
-		Measured: h.Measured, Score: h.Score, Trend7: h.Trend7, PriceRub: h.PriceRub, SBP: h.SBP, Crypto: h.Crypto,
-		CardRu: h.CardRu, KYC: h.KYC, IPChange: h.IPChange,
-	}
+	row := Row{Hoster: h, Page: "https://atlas.redline.ac" + h.URL}
 	subnets, err := atlasSubnets(ctx, h.ID)
 	if err != nil {
 		log.Printf("%s: %v", h.Name, err)
 		return row
 	}
-	row.open = subnets.Open
-	if up, err := upstreams(ctx, subnets.ASNs); err != nil {
+	located, err := locatedIn(ctx, asns(subnets), countries)
+	if err != nil {
+		log.Printf("%s: %v", h.Name, err)
+		return row
+	}
+	subnets = slices.DeleteFunc(subnets, func(s Subnet) bool { return !s.in(located) })
+	row.Measured = len(subnets)
+	for _, s := range subnets {
+		if s.Status == "open" {
+			row.Open++
+			if len(row.open) < 3 {
+				row.open = append(row.open, s.Net)
+			}
+		}
+	}
+	if up, err := upstreams(ctx, asns(subnets)); err != nil {
 		log.Printf("%s: %v", h.Name, err)
 	} else {
 		row.Upstreams = up
 	}
-	if reg, err := registration(ctx, subnets.Open); err != nil {
+	if reg, err := registration(ctx, row.open); err != nil {
 		log.Printf("%s: %v", h.Name, err)
 	} else {
 		row.Registered = &reg

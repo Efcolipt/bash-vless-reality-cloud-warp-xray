@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"slices"
 	"strings"
@@ -13,8 +14,8 @@ import (
 // an hour, and two for each of ~80 hosters, with a second address for the ones whose first stays silent, fit in it.
 var stPetersburgHomes = []map[string]any{{"magic": "Saint Petersburg+eyeball-network", "limit": 2}}
 
-// Ping is the round trip and loss from St Petersburg home networks to a hoster's subnet, the median over the probes
-// that answered.
+// Ping is the round trip and loss from St Petersburg home networks to an open subnet of the hoster in the countries,
+// the median over the probes that answered.
 type Ping struct {
 	Ms   float64 `json:"ms"`
 	Loss float64 `json:"loss"`
@@ -44,7 +45,34 @@ func pingAll(ctx context.Context, rows []Row) {
 	if id := measure(todo[0]); id != "" {
 		probes = id
 	}
-	each(len(todo)-1, 4, func(k int) { measure(todo[k+1]) })
+	rest := todo[1:]
+	each(len(rest), 4, func(k int) { measure(rest[k]) })
+}
+
+// ms and loss are nil where no probe answered.
+func (p *Ping) ms() *float64 {
+	if p == nil {
+		return nil
+	}
+	return &p.Ms
+}
+
+func (p *Ping) loss() *float64 {
+	if p == nil {
+		return nil
+	}
+	return &p.Loss
+}
+
+func (p *Ping) String() string {
+	switch {
+	case p == nil:
+		return "?"
+	case p.Loss > 0:
+		return fmt.Sprintf("%.0f ms, %.0f%% loss", p.Ms, p.Loss)
+	default:
+		return fmt.Sprintf("%.0f ms", p.Ms)
+	}
 }
 
 // pingSubnet pings a subnet's gateway, .1, or .254 where .1 drops pings; the ID is the last measurement made, whose

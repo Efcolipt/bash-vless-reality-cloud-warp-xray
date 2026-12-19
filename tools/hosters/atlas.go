@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"net/netip"
 	"slices"
 	"time"
 )
@@ -33,9 +34,6 @@ type Hoster struct {
 	URL       string          `json:"url"`
 	Countries []string        `json:"countries"`
 	Abroad    bool            `json:"abroad"`
-	Measured  int             `json:"measured"`
-	OpenPct   float64         `json:"open_pct"`
-	Score     float64         `json:"score"`
 	Trend7    *float64        `json:"trend7"`
 	PriceRub  *float64        `json:"price_rub"`
 	SBP       json.RawMessage `json:"sbp"`
@@ -56,37 +54,37 @@ func atlasHosters(ctx context.Context) ([]Hoster, error) {
 	return body.Hosters, err
 }
 
-// Subnets are what one call tells about a hoster's network: its autonomous systems and up to three subnets that open
-// from Russia.
-type Subnets struct {
-	ASNs []int
-	Open []string
+// Subnet is one of a hoster's /24s with Red Atlas's verdict from Russia; it lists only the ones it has a verdict on.
+type Subnet struct {
+	Net    string `json:"net"`
+	ASN    int    `json:"asn"`
+	Status string `json:"status"`
 }
 
-func atlasSubnets(ctx context.Context, id string) (Subnets, error) {
+// in is whether one of the prefixes holds the subnet.
+func (s Subnet) in(prefixes []netip.Prefix) bool {
+	addr, err := netip.ParseAddr(s.Net)
+	return err == nil && slices.ContainsFunc(prefixes, func(p netip.Prefix) bool { return p.Contains(addr) })
+}
+
+func atlasSubnets(ctx context.Context, id string) ([]Subnet, error) {
 	var body struct {
-		Subnets []struct {
-			Net    string `json:"net"`
-			ASN    int    `json:"asn"`
-			Status string `json:"status"`
-		} `json:"subnets"`
+		Subnets []Subnet `json:"subnets"`
 	}
-	if err := atlasGet(ctx, "/hosters/"+id+"/subnets", &body); err != nil {
-		return Subnets{}, err
-	}
-	var s Subnets
-	for _, n := range body.Subnets {
-		// Red Atlas leaves the ASN at 0 for a subnet it has not tied to a network yet.
-		if n.ASN > 0 {
-			s.ASNs = append(s.ASNs, n.ASN)
-		}
-		if n.Status == "open" && len(s.Open) < 3 {
-			s.Open = append(s.Open, n.Net)
+	err := atlasGet(ctx, "/hosters/"+id+"/subnets", &body)
+	return body.Subnets, err
+}
+
+// asns are the subnets' autonomous systems; Red Atlas leaves the ASN at 0 for a subnet it has not tied to one yet.
+func asns(subnets []Subnet) []int {
+	var all []int
+	for _, s := range subnets {
+		if s.ASN > 0 {
+			all = append(all, s.ASN)
 		}
 	}
-	slices.Sort(s.ASNs)
-	s.ASNs = slices.Compact(s.ASNs)
-	return s, nil
+	slices.Sort(all)
+	return slices.Compact(all)
 }
 
 // Movers are the hosters whose subnets changed status in a day.

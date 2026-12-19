@@ -5,70 +5,69 @@ import (
 	"slices"
 )
 
-// measure is one check of a hoster, the higher the better; unknown where its source did not answer this run.
-type measure struct {
-	value float64
-	known bool
-}
-
-// compare puts the better measure first and the unknown last.
-func (a measure) compare(b measure) int {
-	if a.known != b.known {
-		if a.known {
-			return -1
+// checks are what the table ranks by, equal in weight, each a value where higher is better and nil where its source
+// did not answer: how the hoster's subnets in the countries open from Russia, Red Atlas's 7-day trend, the round trip
+// and loss from St Petersburg home networks, how many transits into Russia carry the hoster, and whether its open
+// subnets are registered abroad.
+var checks = []func(Row) *float64{
+	func(r Row) *float64 { return value(r.openShare()) },
+	func(r Row) *float64 { return r.Trend7 },
+	func(r Row) *float64 { return lower(r.Ping.ms()) },
+	func(r Row) *float64 { return lower(r.Ping.loss()) },
+	func(r Row) *float64 {
+		if r.Upstreams == nil {
+			return nil
 		}
-		return 1
-	}
-	return cmp.Compare(b.value, a.value)
+		return value(float64(len(intoRussia(r.Upstreams))))
+	},
+	func(r Row) *float64 {
+		switch {
+		case r.Registered == nil:
+			return nil
+		case r.Registered.abroad():
+			return value(1)
+		default:
+			return value(0)
+		}
+	},
 }
 
-func known(v *float64, sign float64) measure {
+func value(v float64) *float64 { return &v }
+
+// lower turns a value where lower is better into one where higher is.
+func lower(v *float64) *float64 {
 	if v == nil {
-		return measure{}
+		return nil
 	}
-	return measure{sign * *v, true}
+	return value(-*v)
 }
 
-// checks are what the table ranks by, equal in weight: Red Atlas's score of how a hoster's subnets open from Russia, its
-// 7-day trend, the round trip and loss from St Petersburg home networks, how many transits with routes into Russia
-// carry the hoster, and whether its subnets are registered abroad.
-var checks = []func(Row) measure{
-	func(r Row) measure { return measure{r.Score, true} },
-	func(r Row) measure { return known(r.Trend7, 1) },
-	func(r Row) measure {
-		if r.Ping == nil {
-			return measure{}
-		}
-		return measure{-r.Ping.Ms, true}
-	},
-	func(r Row) measure {
-		if r.Ping == nil {
-			return measure{}
-		}
-		return measure{-r.Ping.Loss, true}
-	},
-	func(r Row) measure { return measure{float64(len(intoRussia(r.Upstreams))), r.Upstreams != nil} },
-	func(r Row) measure {
-		if r.Registered == nil || !r.Registered.abroad() {
-			return measure{0, r.Registered != nil}
-		}
-		return measure{1, true}
-	},
+// better puts the higher value first and the unknown last.
+func better(a, b *float64) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	}
+	return cmp.Compare(*b, *a)
 }
 
 // rank sets every row's place, its average over the checks, where tied rows share their places and the unknown take
 // the last ones, and sorts the rows by it, the cheaper first on a tie.
 func rank(rows []Row) {
 	order := make([]int, len(rows))
-	measures := make([]measure, len(rows))
+	values := make([]*float64, len(rows))
 	for _, check := range checks {
 		for i, r := range rows {
-			order[i], measures[i] = i, check(r)
+			order[i], values[i] = i, check(r)
 		}
-		slices.SortFunc(order, func(a, b int) int { return measures[a].compare(measures[b]) })
+		slices.SortFunc(order, func(a, b int) int { return better(values[a], values[b]) })
 		for start := 0; start < len(order); {
 			end := start + 1
-			for end < len(order) && measures[order[start]].compare(measures[order[end]]) == 0 {
+			for end < len(order) && better(values[order[start]], values[order[end]]) == 0 {
 				end++
 			}
 			// The tie holds places start+1 to end.
@@ -79,6 +78,6 @@ func rank(rows []Row) {
 		}
 	}
 	slices.SortFunc(rows, func(a, b Row) int {
-		return cmp.Or(cmp.Compare(a.Place, b.Place), known(a.PriceRub, -1).compare(known(b.PriceRub, -1)))
+		return cmp.Or(cmp.Compare(a.Place, b.Place), better(lower(a.PriceRub), lower(b.PriceRub)))
 	})
 }

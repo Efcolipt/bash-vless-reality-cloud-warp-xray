@@ -147,20 +147,22 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
   - whose subscription has an end date or is off, who is online, the head's memory and disk.
 
   Timings, the online count and the head's load do not count as a change; loss does when most networks see it.
-- **Every morning at 09:00 Moscow time**: the same picture, a link to the hoster table and the panel's database as
-  a file.
+- **Every morning at 09:00 Moscow time** the same hourly run sends the picture anyway, with a link to the hoster
+  table and the panel's database as a file.
 - **Every login to the panel**, passed or failed, with the address it came from, as the panel logs it.
 
 ## Hoster table
 
 Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes
-`hosters.md` and `hosters.json` to the `hosters` branch. It lists the hosters in the Netherlands and Germany that Red
-Atlas measured on at least five subnets with no 16 KB cut, ranked by their average place over six checks of equal
-weight: Red Atlas's score for how their subnets open from Russia, its 7-day trend, the ping and loss from two St
-Petersburg home networks (the same probes for every hoster), the transits into Russia that carry them (RETN, Arelion
-and the like), and whether their subnets are registered abroad, not leased and not seized (Google and other services
-place users by the registration). The price breaks ties; payment from Russia, KYC and IP change are listed. Red Atlas
-adds new hosters and re-measures subnets daily, so the table follows them.
+`hosters.md` and `hosters.json` to the `hosters` branch. A hoster is judged only on its subnets that MaxMind (through
+RIPEstat) places in the Netherlands or Germany, since a hoster in several countries has most of them elsewhere. Listed
+are the hosters with at least five such subnets measured by Red Atlas and no 16 KB cut, ranked by their average place
+over six checks of equal weight: the share of those subnets open from Russia (the lower end of its 95 % interval, so a
+few subnets weigh less), Red Atlas's 7-day trend, the ping and loss from two St Petersburg home networks (the same
+probes for every hoster), the transits into Russia that carry them (RETN, Arelion and the like), and whether their
+open subnets are registered abroad, not leased and not seized (Google and other services place users by the
+registration). The price breaks ties; payment from Russia, KYC and IP change are listed. Red Atlas adds new hosters and
+re-measures subnets daily, so the table follows them.
 
 ## Bridge
 

@@ -12,7 +12,7 @@
 #   install.sh update-geodata                               what the nightly timer runs
 #   install.sh check-exit                                   what a bridge's exit check runs
 #   install.sh run-invite-bot                               what the invite bot service runs
-#   install.sh check-exits | report | watch-logins          what the watch timers and services run
+#   install.sh watch-check | watch-logins                   what the watch timer and service run
 set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -170,13 +170,9 @@ case "${1:-}" in
     run_invite_bot
     ;;
   watch) install_watch ;;
-  check-exits)
+  watch-check)
     load_panel
-    check_exits
-    ;;
-  report)
-    load_panel
-    report
+    watch_check
     ;;
   watch-logins)
     load_panel

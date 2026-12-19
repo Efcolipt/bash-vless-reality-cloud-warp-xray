@@ -1,11 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // transits are networks with routes of their own into Russia, named in the table by their number.
@@ -28,6 +31,42 @@ func intoRussia(up []int) []string {
 		}
 	}
 	return named
+}
+
+// location is where MaxMind places a share of a prefix.
+type location struct {
+	Country string  `json:"country"`
+	Covered float64 `json:"covered_percentage"`
+}
+
+// locatedIn are the prefixes the ASNs announce that MaxMind, through RIPEstat, places mostly in one of the countries.
+// Red Atlas does not say where a subnet is, and a hoster in several countries has most of its subnets elsewhere.
+func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Prefix, error) {
+	var in []netip.Prefix
+	for _, asn := range asns {
+		var body struct {
+			Data struct {
+				Resources []struct {
+					Resource  string     `json:"resource"`
+					Locations []location `json:"locations"`
+				} `json:"located_resources"`
+			} `json:"data"`
+		}
+		query := fmt.Sprintf("https://stat.ripe.net/data/maxmind-geo-lite-announced-by-as/data.json?resource=AS%d", asn)
+		if err := getJSON(ctx, query, &body); err != nil {
+			return nil, err
+		}
+		for _, r := range body.Data.Resources {
+			if len(r.Locations) == 0 {
+				continue
+			}
+			most := slices.MaxFunc(r.Locations, func(a, b location) int { return cmp.Compare(a.Covered, b.Covered) })
+			if prefix, err := netip.ParsePrefix(r.Resource); err == nil && slices.Contains(countries, most.Country) {
+				in = append(in, prefix)
+			}
+		}
+	}
+	return in, nil
 }
 
 // upstreams are the networks that carry any of these ASNs, from RIPEstat's view of BGP.
@@ -65,6 +104,28 @@ type Registration struct {
 // abroad is a registration Google and other services take for abroad: no subnet registered in Russia, leased or seized.
 func (r Registration) abroad() bool {
 	return !slices.Contains(r.Countries, "RU") && !r.Leased && !r.Seized
+}
+
+// cell is the countries for the table, a question mark where the RIPE database did not answer.
+func (r *Registration) cell() string {
+	if r == nil {
+		return "?"
+	}
+	return strings.Join(r.Countries, ", ")
+}
+
+func (r *Registration) flags() string {
+	if r == nil {
+		return ""
+	}
+	var f []string
+	if r.Leased {
+		f = append(f, "leased IPs")
+	}
+	if r.Seized {
+		f = append(f, "SEIZED")
+	}
+	return strings.Join(f, ", ")
 }
 
 func registration(ctx context.Context, nets []string) (Registration, error) {
