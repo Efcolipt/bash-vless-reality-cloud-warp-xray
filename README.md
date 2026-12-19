@@ -148,8 +148,8 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
     lists an exit's domain, which is the SNI of every handshake;
   - whose subscription has an end date or is off, who is online, the head's memory and disk;
   - through a client of each exit that the head runs for a moment (`watch`, in the people's group), whether ChatGPT and
-    Claude serve its country, YouTube Premium is sold there, Netflix plays its whole catalogue, Google searches without
-    a captcha, and the Mbit/s of a 1 MB download, which proves the tunnel carries bulk.
+    Claude serve its country, YouTube Premium is sold there, Google searches without a captcha, and the Mbit/s of a
+    1 MB download, which proves the tunnel carries bulk. Netflix is not asked: a guest's page no longer tells.
 
   Timings, the online count and the head's load do not count as a change; loss does when most networks see it.
 - **Every morning at 09:00 Moscow time** the same hourly run sends the picture anyway, with a link to the hoster

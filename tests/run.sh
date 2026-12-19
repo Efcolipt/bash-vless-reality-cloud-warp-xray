@@ -111,7 +111,6 @@ curl() {
     https://chatgpt.com/cdn-cgi/trace) printf 'ip=203.0.113.5\nloc=NL\n' ;;
     https://claude.ai/cdn-cgi/trace) printf 'ip=203.0.113.5\nloc=RU\n' ;;
     https://www.youtube.com/premium) echo '<p>YouTube Premium is not available in your country.</p>' ;;
-    https://www.netflix.com/title/70143836) echo '{"isPlayable":true}' ;;
     "https://www.google.com/search?q=test") printf 'HTTP/2 302\nlocation: https://www.google.com/sorry/index?continue=x\n' ;;
     *)
       echo "unexpected request: $url" >&2
@@ -180,7 +179,7 @@ equal "the links" '{"kind":"links","problems":["203.0.113.9:443: принима�
 
 # What services make of an exit, through the watch's client: Claude refuses Russia, YouTube Premium is not sold there,
 # Google asks a captcha; an exit without a VLESS REALITY TCP inbound is not asked.
-expected='{"services":{"ChatGPT":true,"Claude":false,"YouTube Premium":false,"Netflix":true,"поиск Google":false},"mbps":10}'
+expected='{"services":{"ChatGPT":true,"Claude":false,"YouTube Premium":false,"поиск Google":false},"mbps":10}'
 equal "the services" "$expected" "$(services_through 1080)"
 equal "no REALITY to reach it by" '{}' "$(exit_services '{"address":"203.0.113.9","reality":null}' uuid)"
 
