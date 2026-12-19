@@ -104,6 +104,12 @@ curl() {
         "cut":{"has_cut":true,"nets":[{"operator":"МТС","cut":2},{"operator":"МегаФон","cut":0}]}}]}'
       ;;
     "$watch_register") printf '%s\n' domain:other.test domain:example.org domain:de.example.com.evil ;;
+    "https://speed.cloudflare.com/__down?bytes=1048576") echo 1250000 ;;
+    https://chatgpt.com/cdn-cgi/trace) printf 'ip=203.0.113.5\nloc=NL\n' ;;
+    https://claude.ai/cdn-cgi/trace) printf 'ip=203.0.113.5\nloc=RU\n' ;;
+    https://www.youtube.com/premium) echo '<p>YouTube Premium is not available in your country.</p>' ;;
+    https://www.netflix.com/title/70143836) echo '{"isPlayable":true}' ;;
+    "https://www.google.com/search?q=test") printf 'HTTP/2 302\nlocation: https://www.google.com/sorry/index?continue=x\n' ;;
     *)
       echo "unexpected request: $url" >&2
       return 1
@@ -114,10 +120,10 @@ curl() {
 # The hourly watch: every fact, the requests to Globalping, and the admins told once per change.
 watch_state="$work/state"
 closed='"closed":["Билайн","AS99999"]'
-expected='[{"kind":"exit","node":"de02",'"$closed"',"lossy":true,"hoster":"h1",'
-expected+='"now":{"ms":12.5,"loss":5,"down":null,"atlas":"partial"}}'
-expected+=',{"kind":"exit","node":"nl02",'"$closed"',"lossy":true,"hoster":null,'
-expected+='"now":{"ms":12.5,"loss":5,"down":"нет связи с панелью","atlas":null}},{"kind":"subscription",'"$closed"'}'
+expected='[{"kind":"exit","node":"de02",'"$closed"',"lossy":true,"hoster":"h1","services":null,'
+expected+='"now":{"ms":12.5,"loss":5,"down":null,"atlas":"partial","mbps":null}}'
+expected+=',{"kind":"exit","node":"nl02",'"$closed"',"lossy":true,"hoster":null,"services":null,'
+expected+='"now":{"ms":12.5,"loss":5,"down":"нет связи с панелью","atlas":null,"mbps":null}},{"kind":"subscription",'"$closed"'}'
 expected+=',{"kind":"mobile","hosters":[{"name":"Hoster One","cut":["МТС"]}]}'
 expected+=',{"kind":"register","listed":["example.org"]}'
 expected+=',{"kind":"panel","ends":["anna до 15.01"],"off":["boris"],"now":{"online":1,"ram":25,"disk":50}}]'
@@ -158,6 +164,12 @@ panel_nodes='[{"id":7,"name":"de02","enable":true,"status":"online","xrayState":
 watch_nodes
 equal "the node back, another's Xray stopped" $'🔴 <b>de02</b> · Xray: stopped\n🟢 <b>nl02</b> · снова на связи' \
   "$(<"$work/text")"
+
+# What services make of an exit, through the watch's client: Claude refuses Russia, YouTube Premium is not sold there,
+# Google asks a captcha; an exit without a VLESS REALITY TCP inbound is not asked.
+expected='{"services":{"ChatGPT":true,"Claude":false,"YouTube Premium":false,"Netflix":true,"поиск Google":false},"mbps":10}'
+equal "the services" "$expected" "$(services_through 1080)"
+equal "no REALITY to reach it by" '{}' "$(exit_services '{"address":"203.0.113.9","reality":null}' uuid)"
 
 # The Red Atlas watch: a confirmed change of an exit's subnet is told at once, another subnet's change, a summary and
 # fresh checks are not.

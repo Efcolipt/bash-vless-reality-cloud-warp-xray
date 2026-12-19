@@ -55,12 +55,13 @@ pin_xray() {
   api POST "server/installXray/$xray_version" >/dev/null
 }
 
+xray_binary() { ls /usr/local/x-ui/bin/xray-linux-*; }
+
 # Registers a WARP device through the panel and writes the routing, DNS and policy template with it.
 configure_xray() {
   log "Cloudflare WARP, routing, DNS and policy"
-  local xray_binary keys warp reserved warp_outbound
-  xray_binary="$(ls /usr/local/x-ui/bin/xray-linux-*)"
-  keys="$("$xray_binary" wg)"
+  local keys warp reserved warp_outbound
+  keys="$("$(xray_binary)" wg)"
   warp="$(api POST xray/warp/reg \
     --data-urlencode "privateKey=$(awk -F': ' '/^PrivateKey/ { print $2 }' <<<"$keys")" \
     --data-urlencode "publicKey=$(awk -F': ' '/PublicKey/ { print $2 }' <<<"$keys")" | jq -r .)"

@@ -76,26 +76,9 @@ invite_link() {
   sub_id="$(api GET "clients/get/tgId/$1" | jq -r '.[0].client.subId // empty')" || return
   if [[ -z "$sub_id" ]]; then
     [[ "$2" == "/start $INVITE_CODE" ]] || return 0
-    sub_id="$(new_subscription "$1")" || return
+    sub_id="$(add_member "p-$(openssl rand -hex 4)" "$1")" || return
   fi
   echo "$subscription_base$sub_id"
-}
-
-# new_subscription <telegram id>: a client with a random name in the people's group, on every shared inbound; prints
-# its subscription ID.
-new_subscription() {
-  local sub_id inbounds
-  inbounds="$(api GET clients/list | shared_inbounds)" && [[ "$inbounds" != "[]" ]] || return 1
-  sub_id="$(openssl rand -hex 8)"
-  # Vision is what the VLESS TCP inbound needs; the panel keeps it off XHTTP and Hysteria2 per inbound.
-  jq -nc --arg email "p-$(openssl rand -hex 4)" --arg sub_id "$sub_id" --argjson tg_id "$1" \
-    --arg group "$users_group" --argjson inbounds "$inbounds" '{
-    client: {
-      email: $email, subId: $sub_id, flow: "xtls-rprx-vision", enable: true, limitIp: 0, totalGB: 0,
-      expiryTime: 0, tgId: $tg_id, group: $group, comment: "", reset: 0
-    },
-    inboundIds: $inbounds
-  }' | api POST clients/add -H 'Content-Type: application/json' --data-binary @- >/dev/null && echo "$sub_id"
 }
 
 # reply <chat> <text> [curl args]: answers without a link preview, which would have Telegram fetch the subscription.
