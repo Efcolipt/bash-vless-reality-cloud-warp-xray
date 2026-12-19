@@ -51,7 +51,7 @@ var checks = []check{
 		return map[string]*float64{"valid": value(1), "unknown": value(0.5), "invalid": value(0)}[r.RPKI]
 	}},
 	{5, func(r Row) *float64 { return lower(r.price()) }},
-	{7, func(r Row) *float64 { return r.Guide.traffic() }},
+	{7, func(r Row) *float64 { return r.traffic() }},
 	{3, func(r Row) *float64 { return r.payable() }},
 	{2, func(r Row) *float64 { return r.Guide.hardware() }},
 	{5, func(r Row) *float64 { return r.Guide.reviews() }},

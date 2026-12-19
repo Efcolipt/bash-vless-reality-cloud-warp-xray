@@ -187,7 +187,10 @@ subnets clean by both sources of blocks (9), the worst day in 30 (5), the 7-day 
 (4), internet exchanges (4). How services see the addresses, 20: registration abroad, not leased or seized (5), location
 agreement (5), no FireHOL abusers (5), HosterGuide's unlock score where its benchmark ran (5). Routing, 6: transits
 into Russia (3), RPKI (3). Terms and users, 22: price (5), traffic policy (7), ways to pay from Russia (3), HosterGuide's
-hardware score where benchmarked (2), its users' reviews (5). HosterGuide's VPN verdict is its editors' word: shown, not
+hardware score where benchmarked (2), its users' reviews (5). A term neither Red Atlas nor HosterGuide knows comes from
+`tools/hosters/facts.json`: what was read on the hoster's own pages (price, traffic policy, payment, KYC, IP change,
+hourly billing, VPN in the terms), each with its page and day, refreshed by hand; its prices are turned into rubles at
+the Bank of Russia's rate of the day. The VPN column, HosterGuide's editors' word or the hoster's terms, is shown, not
 scored.
 
 ## Bridge

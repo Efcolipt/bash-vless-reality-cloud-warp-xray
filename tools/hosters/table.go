@@ -20,7 +20,9 @@ scores, traffic policy, payment, price, promo codes), RIPEstat (location, BGP ne
 (registration, leased or seized ranges, geofeeds), [Globalping](https://globalping.io) (ping and loss from St Petersburg
 home networks), [PeeringDB](https://www.peeringdb.com) (internet exchanges), Russia's register of blocked addresses as
 [antifilter.download](https://antifilter.download) sums it up, [Spamhaus DROP](https://www.spamhaus.org/drop/) and
-[FireHOL](https://iplists.firehol.org)'s abusers of the last 30 days.
+[FireHOL](https://iplists.firehol.org)'s abusers of the last 30 days; and for the terms neither Red Atlas nor HosterGuide
+knows, what tools/hosters/facts.json read on the hoster's own pages, each with its page and day, prices in rubles at the
+Bank of Russia's rate.
 
 **Ranked** are the hosters Red Atlas measured there on at least 20 subnets or half of them, and no fewer than five (its
 own rule for a share), with no 16 KB cut on any network it tried and nothing on Spamhaus DROP. Their **Score** out of 100
@@ -37,10 +39,13 @@ spreads the day's hosters from the worst to the best value of each check, an unk
   address FireHOL saw abusing (**Abuse**); 5 HosterGuide's score for unlocking services (**Unlock**), only where its
   benchmark ran on the hoster's servers;
 - routing, 6: 3 the transits into Russia among the **Upstreams**; 3 **RPKI** valid (unknown counts half);
-- terms and users, 22: 5 the **Price**, Red Atlas's or HosterGuide's; 7 the **Traffic** policy, from no limit to a hard
-  cap; 3 the ways to pay from Russia either source found; 2 HosterGuide's **Hardware** score where benchmarked; 5 its
-  users' **Reviews** (the lower end of the interval again). HosterGuide's **VPN ok** is its editors' word, shown and not
-  scored.
+- terms and users, 22: 5 the **Price**; 7 the **Traffic** policy, from no limit to a hard cap; 3 the ways to pay from
+  Russia; 2 HosterGuide's **Hardware** score where benchmarked; 5 its users' **Reviews** (the lower end of the interval
+  again). Each term comes from Red Atlas, else HosterGuide, else the hoster's own pages. **VPN ok** is HosterGuide's
+  editors' word or the hoster's terms, shown and not scored.
+
+**Open** of a hoster none of whose subnets MaxMind places in the two countries is its whole network's share, as Red
+Atlas gives it.
 
 **Mobile** is Red Atlas's 16 KB test per mobile operator, addresses cut of those tried, and the day of the last test.
 **?** is a source that did not answer this run.
@@ -66,9 +71,9 @@ spreads the day's hosters from the worst to the best value of each check, an unk
 	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range fit {
 		fmt.Fprintf(&b, "| %.0f | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
-			r.Score, r.link(), r.priceCell(), r.Guide.termsCell(), r.payments(), r.Guide.trafficCell(), r.Guide.vpnCell(),
+			r.Score, r.link(), r.priceCell(), r.Guide.termsCell(), r.payments(), r.trafficCell(), r.vpnCell(),
 			score100(r.Guide.unlock()), score100(r.Guide.hardware()), r.Guide.reviewsCell(), r.hourlyCell(),
-			answer(r.KYC), r.ipChangeCell())
+			r.kycCell(), r.ipChangeCell())
 	}
 	b.WriteString("\n## Not ranked\n\n| Hoster | Countries | Why | Open | Blocks | Mobile | Price | Terms | Payment | Reviews |\n")
 	b.WriteString("|---|---|---|---|---|---|---|---|---|---|\n")
@@ -97,7 +102,11 @@ func count(n *int) string {
 
 // openCell is the share of live addresses that open from Russia, of how many subnets measured of how many there.
 func (r Row) openCell() string {
-	if r.Measured == 0 {
+	switch {
+	case r.Measured == 0 && r.Page != "":
+		// None of its subnets is in the countries: the whole network's share, as Red Atlas gives it.
+		return fmt.Sprintf("network %.0f%%", r.OpenPct)
+	case r.Measured == 0:
 		return ""
 	}
 	return fmt.Sprintf("%.0f%% of %d (of %d)", 100*r.Open/float64(r.Measured), r.Measured, r.Subnets)
