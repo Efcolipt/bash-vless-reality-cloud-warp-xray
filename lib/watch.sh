@@ -25,7 +25,7 @@ install_watch() {
   require_root
   [[ -s "$invite_env" ]] || die "Install the invite bot first: the watch writes through it."
   load_panel
-  log "Hourly check, morning report and panel logins through the invite bot"
+  log "Hourly check with the morning report, node, Red Atlas and login watches through the invite bot"
   schedule vpn-watch watch-check "Check the VPN from Russia every hour, report every morning" \
     $'OnCalendar=hourly\nPersistent=true' "$invite_env"
   schedule vpn-nodes watch-nodes "Tell the admins when a node goes down or comes back" \

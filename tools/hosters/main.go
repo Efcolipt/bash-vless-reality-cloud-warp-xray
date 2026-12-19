@@ -67,6 +67,8 @@ func (r Row) unfit() string {
 		return "listed by Spamhaus DROP"
 	case r.Cut.HasCut:
 		return "cut after 16 KB"
+	case r.Subnets == 0:
+		return "MaxMind places none of its subnets in NL/DE"
 	case r.Measured < minMeasured || r.Measured < judged && 2*r.Measured < r.Subnets:
 		return fmt.Sprintf("measured %d of %d subnets in NL/DE, fewer than %d or half", r.Measured, r.Subnets, judged)
 	default:
@@ -153,8 +155,8 @@ func main() {
 }
 
 // describe measures the hoster on its subnets in the countries: how many open from Russia, who carries them, and
-// where three open ones are registered. A source down leaves the row unmeasured, and the table drops it. It drops a
-// hoster with too few subnets too, so nothing more is asked about one once that is known.
+// where three open ones are registered. A source down leaves the row unmeasured, and the table does not rank it; nor
+// one with too few subnets there, about which nothing more is asked once that is known.
 func describe(ctx context.Context, h Hoster, l Lists, ix Exchanges) Row {
 	row := Row{Hoster: h, Page: "https://atlas.redline.ac" + h.URL}
 	if c, err := atlasCard(ctx, h.ID); err != nil {
@@ -167,9 +169,6 @@ func describe(ctx context.Context, h Hoster, l Lists, ix Exchanges) Row {
 		log.Printf("%s: %v", h.Name, err)
 		return row
 	}
-	if len(subnets) < minMeasured {
-		return row
-	}
 	located, err := locatedIn(ctx, asns(subnets), countries)
 	if err != nil {
 		log.Printf("%s: %v", h.Name, err)
@@ -179,9 +178,6 @@ func describe(ctx context.Context, h Hoster, l Lists, ix Exchanges) Row {
 	// A subnet down everywhere is a server down, not a block.
 	subnets = slices.DeleteFunc(subnets, func(s Subnet) bool { return s.Status == "down" || !s.in(located) })
 	row.Measured = len(subnets)
-	if row.Measured < minMeasured {
-		return row
-	}
 	row.Dropped = l.dropped(subnets)
 	for _, s := range subnets {
 		closed, blocked := s.Status != "open", l.blocked.holds(s)
@@ -193,6 +189,9 @@ func describe(ctx context.Context, h Hoster, l Lists, ix Exchanges) Row {
 		if s.Status == "open" && len(row.open) < 3 {
 			row.open = append(row.open, s.Net)
 		}
+	}
+	if row.Measured < minMeasured {
+		return row
 	}
 	row.IXes = ix.at(asns(subnets))
 	if up, err := upstreams(ctx, asns(subnets)); err != nil {

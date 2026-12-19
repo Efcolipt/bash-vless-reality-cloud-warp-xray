@@ -111,7 +111,7 @@ func atlasCard(ctx context.Context, id string) (Card, error) {
 		}
 	}
 	for _, l := range body.Facts.Locations {
-		if inCountries(l.Country) {
+		if inCountries(l.Country) && l.City != "" {
 			c.Cities = append(c.Cities, l.City)
 		}
 	}

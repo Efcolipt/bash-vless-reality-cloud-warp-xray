@@ -45,19 +45,11 @@ type location struct {
 func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Prefix, error) {
 	var in []netip.Prefix
 	for _, asn := range asns {
-		var body struct {
-			Data struct {
-				Resources []struct {
-					Resource  string     `json:"resource"`
-					Locations []location `json:"locations"`
-				} `json:"located_resources"`
-			} `json:"data"`
-		}
-		query := fmt.Sprintf("https://stat.ripe.net/data/maxmind-geo-lite-announced-by-as/data.json?resource=AS%d", asn)
-		if err := get(ctx, query, &body); err != nil {
+		resources, err := locatedBy(ctx, asn)
+		if err != nil {
 			return nil, err
 		}
-		for _, r := range body.Data.Resources {
+		for _, r := range resources {
 			if len(r.Locations) == 0 {
 				continue
 			}
@@ -70,6 +62,53 @@ func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Pre
 	// Two of the hoster's networks can announce the same prefix.
 	slices.SortFunc(in, func(a, b netip.Prefix) int { return cmp.Or(a.Addr().Compare(b.Addr()), cmp.Compare(a.Bits(), b.Bits())) })
 	return slices.Compact(in), nil
+}
+
+// placed is where MaxMind places a prefix, by the share of it in each place.
+type placed struct {
+	Resource  string     `json:"resource"`
+	Locations []location `json:"locations"`
+}
+
+// locatedBy is where MaxMind places every IPv4 prefix the network announces. RIPEstat answers for the whole network at
+// once, but times out on one as large as Hetzner's, which is then asked prefix by prefix.
+func locatedBy(ctx context.Context, asn int) ([]placed, error) {
+	var whole struct {
+		Data struct {
+			Resources []placed `json:"located_resources"`
+		} `json:"data"`
+	}
+	query := fmt.Sprintf("https://stat.ripe.net/data/maxmind-geo-lite-announced-by-as/data.json?resource=AS%d", asn)
+	if err := get(ctx, query, &whole); err == nil {
+		return whole.Data.Resources, nil
+	}
+	var announced struct {
+		Data struct {
+			Prefixes []struct {
+				Prefix string `json:"prefix"`
+			} `json:"prefixes"`
+		} `json:"data"`
+	}
+	query = fmt.Sprintf("https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS%d", asn)
+	if err := get(ctx, query, &announced); err != nil {
+		return nil, err
+	}
+	var all []placed
+	for _, p := range announced.Data.Prefixes {
+		if strings.Contains(p.Prefix, ":") {
+			continue
+		}
+		var one struct {
+			Data struct {
+				Resources []placed `json:"located_resources"`
+			} `json:"data"`
+		}
+		if err := get(ctx, "https://stat.ripe.net/data/maxmind-geo-lite/data.json?resource="+p.Prefix, &one); err != nil {
+			return nil, err
+		}
+		all = append(all, one.Data.Resources...)
+	}
+	return all, nil
 }
 
 // slash24s counts the IPv4 /24s the prefixes cover, a prefix inside another one counted once.
