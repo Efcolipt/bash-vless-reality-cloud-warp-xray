@@ -2,29 +2,32 @@
 # VPN servers on 3x-ui. Run as root from the clone in /opt/vpn:
 #   install.sh node <domain> [ssh public key]               VPN node
 #   install.sh exit <domain> <bridge ip> [ssh public key]   node abroad that serves only the bridge
-#   install.sh bridge <domain> <exit link> [ssh public key] node in the users' country: its sites direct, the rest via the exit
+#   install.sh bridge <domain> <exit link> [ssh public key] node in Russia: Russian sites direct, the rest via the exit
 #   install.sh head [ssh public key]                        head panel, one subscription for all nodes
 #   install.sh share-address <old ip> <new ip> [panel url]  after the server's IP changes
-#   install.sh invite-bot <inbound ids>                     on the head: Telegram bot for personal subscriptions
+#   install.sh join-node < node's install-result.env        on the head: the node's inbounds to every person
+#   install.sh drop-node <name>                             on the head: the node and its inbounds off the head
+#   install.sh invite-bot                                   on the head: Telegram bot for personal subscriptions
+#   install.sh watch                                        on the head: hourly check, morning report, panel logins
 #   install.sh update-geodata                               what the nightly timer runs
 #   install.sh check-exit                                   what a bridge's exit check runs
 #   install.sh run-invite-bot                               what the invite bot service runs
+#   install.sh watch-check | watch-logins                   what the watch timer and service run
 set -euo pipefail
 
-root="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+root="$(dirname "$(readlink -f "$0")")"
 source "$root/lib/system.sh"
 source "$root/lib/panel.sh"
 source "$root/lib/decoy.sh"
 source "$root/lib/monitor.sh"
+source "$root/lib/head.sh"
 source "$root/lib/invite.sh"
+source "$root/lib/watch.sh"
 
 xui_version=v3.11.0
 # From 26.9.8 REALITY refuses a ClientHello without an X25519MLKEM768 key share, which clients on older cores
 # still send (XTLS/Xray-core#7259).
 xray_version="${XRAY_VERSION:-v26.6.27}"
-# The users' country: its geosite:category-<code> and geoip:<code> sites leave a bridge directly and a node
-# through WARP; what the country blocks (its <code>-blocked lists) and Telegram always leave abroad.
-country="${COUNTRY:-ru}"
 reality_port=443
 xhttp_port=11849
 hysteria_port=11274
@@ -45,7 +48,7 @@ if [[ -z "${INVOCATION_ID:-}" && "${1:-}" =~ ^(node|exit|bridge|head)$ ]]; then
   systemd-run --quiet --wait --unit "$unit" \
     --setenv=XRAY_VERSION="$xray_version" \
     --setenv=XUI_ACME_EMAIL="${XUI_ACME_EMAIL:-}" --setenv=SSH_USER="${SSH_USER:-}" --setenv=SSH_PORT="${SSH_PORT:-}" \
-    --setenv=HEAD_IP="${HEAD_IP:-}" --setenv=COUNTRY="$country" \
+    --setenv=HEAD_IP="${HEAD_IP:-}" \
     --setenv=TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}" --setenv=TELEGRAM_CHAT_ID="${TELEGRAM_CHAT_ID:-}" \
     --property=StandardOutput="append:$install_log" --property=StandardError="append:$install_log" \
     "$root/install.sh" "$@" &
@@ -56,17 +59,16 @@ if [[ -z "${INVOCATION_ID:-}" && "${1:-}" =~ ^(node|exit|bridge|head)$ ]]; then
 fi
 
 # install_node <node | exit | bridge> <domain> <bridge ip | exit link | ""> [ssh public key]
-# An exit takes VLESS REALITY only from its bridge; a bridge sends what is not the users' country's on to its
-# exit. Both keep just TCP 443, which looks like any HTTPS site; HEAD_IP leaves the panel to the head alone.
+# An exit takes VLESS REALITY only from its bridge; a bridge sends what is not Russian on to its exit. Both keep
+# just TCP 443, which looks like any HTTPS site; HEAD_IP leaves the panel to the head alone.
 install_node() {
   local mode="$1" domain="${2:?usage: install.sh $1 <domain> …}" peer="$3" public_key="${4:-}"
-  local tcp_ports=80 udp_ports="" hop_ports="" rules=()
+  local server_ip tcp_ports=80 udp_ports="" hop_ports="" rules=()
   require_root
-  [[ "$country" =~ ^[a-z]{2}$ ]] || die "COUNTRY must be a two-letter code, such as ru."
   [[ "$mode" != exit ]] || require_ipv4 "$peer" "The bridge IP"
   [[ -z "${HEAD_IP:-}" ]] || require_ipv4 "$HEAD_IP" HEAD_IP
   [[ -z "${TELEGRAM_BOT_TOKEN:-}" || -n "${TELEGRAM_CHAT_ID:-}" ]] || die "Set TELEGRAM_CHAT_ID with TELEGRAM_BOT_TOKEN."
-  [[ -n "$(getent ahostsv4 "$domain")" ]] || die "$domain does not resolve: create its A record first."
+  server_ip="$(resolve_ipv4 "$domain")" || die "$domain does not resolve: create its A record first."
   install_packages "${base_packages[@]}"
   tune_kernel
   fit_memory
@@ -75,7 +77,7 @@ install_node() {
   install_decoy "$domain"
   pin_xray
   if [[ "$mode" == bridge ]]; then configure_bridge "$peer"; else configure_xray; fi
-  add_inbounds "$domain" "$mode"
+  add_inbounds "$domain" "$server_ip" "$mode"
   configure_subscription "$domain"
   schedule_geodata
   [[ "$mode" != bridge || -z "${TELEGRAM_BOT_TOKEN:-}" ]] || schedule_exit_check
@@ -156,14 +158,13 @@ case "${1:-}" in
     load_panel
     update_geodata
     ;;
-  check-exit)
-    load_panel
-    check_exit
-    ;;
-  invite-bot) install_invite_bot "${2:-}" ;;
-  run-invite-bot)
-    load_panel
-    run_invite_bot
-    ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2 && exit 1 ;;
+  check-exit) check_exit ;;
+  join-node) join_node ;;
+  drop-node) drop_node "${2:?usage: install.sh drop-node <name>}" ;;
+  invite-bot) install_invite_bot ;;
+  run-invite-bot) run_invite_bot ;;
+  watch) install_watch ;;
+  watch-check) watch_check ;;
+  watch-logins) watch_logins ;;
+  *) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p}' "$0" >&2 && exit 1 ;;
 esac

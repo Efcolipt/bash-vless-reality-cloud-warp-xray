@@ -1,8 +1,8 @@
 # Invite bot on the head: a person opens the shared link, presses Start and gets a personal subscription. The link,
-# t.me/<bot>?start=<code>, is the only gate. The new client gets a random name, the invite inbounds and the person's
-# Telegram ID, so writing to the bot again returns the same subscription, and the panel's own bot knows them too.
-# Installing again keeps the code, so new inbounds keep the link; a new code takes deleting the env file first, and
-# then the old link stops giving out subscriptions while the given ones keep working.
+# t.me/<bot>?start=<code>, is the only gate. The new client gets a random name, the people's group with every shared
+# inbound, and the person's Telegram ID, so writing to the bot again returns the same subscription. Installing again
+# keeps the code; a new code takes deleting the env file first, and then the old link stops giving out subscriptions
+# while the given ones keep working.
 
 invite_env=/etc/vpn-invite-bot.env
 invite_label="Моя подписка"
@@ -17,52 +17,26 @@ invite_howto="Как подключить:
 Подписка только твоя, никому её не пересылай. Потеряешь — нажми «$invite_label»."
 invite_button="{\"keyboard\":[[{\"text\":\"$invite_label\"}]],\"resize_keyboard\":true,\"is_persistent\":true}"
 
-# install_invite_bot <inbound ids>: the bot as a service, with the installed code or a new one; INVITE_BOT_TOKEN is
-# BotFather's token.
+# install_invite_bot: the bot as a service, with the installed code or a new one; INVITE_BOT_TOKEN is BotFather's token.
 install_invite_bot() {
-  local inbounds="${1:-}" id bot code=""
+  local bot code=""
   require_root
-  [[ "$inbounds" =~ ^[0-9]+(,[0-9]+)*$ ]] ||
-    die "usage: INVITE_BOT_TOKEN=<token> install.sh invite-bot <inbound ids, such as 27,26,28>"
   [[ -n "${INVITE_BOT_TOKEN:-}" ]] || die "Set INVITE_BOT_TOKEN to the token BotFather gave the invite bot."
   load_panel
-  for id in ${inbounds//,/ }; do
-    api GET "inbounds/get/$id" >/dev/null || die "The panel has no inbound $id."
-  done
   bot="$(telegram "$INVITE_BOT_TOKEN" getMe | jq -r .username)" || die "Telegram refused INVITE_BOT_TOKEN."
   [[ ! -s "$invite_env" ]] || code="$(sed -n 's/^INVITE_CODE=//p' "$invite_env")"
   [[ -n "$code" ]] || code="$(openssl rand -hex 16)"
-  log "Invite bot @$bot for inbounds $inbounds"
+  log "Invite bot @$bot"
   install -m 600 /dev/null "$invite_env"
-  printf 'INVITE_BOT_TOKEN=%s\nINVITE_INBOUNDS=%s\nINVITE_CODE=%s\n' "$INVITE_BOT_TOKEN" "$inbounds" "$code" >"$invite_env"
-  cat >/etc/systemd/system/vpn-invite-bot.service <<UNIT
-[Unit]
-Description=Telegram bot that gives out personal VPN subscriptions
-After=network-online.target x-ui.service
-Wants=network-online.target
-
-[Service]
-EnvironmentFile=$invite_env
-ExecStart=$root/install.sh run-invite-bot
-Restart=always
-RestartSec=10
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-  systemctl daemon-reload
-  systemctl enable -q vpn-invite-bot.service
-  systemctl restart vpn-invite-bot.service
+  printf 'INVITE_BOT_TOKEN=%s\nINVITE_CODE=%s\n' "$INVITE_BOT_TOKEN" "$code" >"$invite_env"
+  daemon vpn-invite-bot run-invite-bot "Telegram bot that gives out personal VPN subscriptions" "$invite_env"
   echo "Invite link: https://t.me/$bot?start=$code"
 }
 
 # run_invite_bot: long-polls Telegram for private messages and answers each one.
 run_invite_bot() {
   local offset=0 updates settings id chat from text
+  load_panel
   # An assignment, not an argument: a panel that is not up yet ends the service, and systemd starts it again.
   settings="$(api POST setting/all)"
   set_subscription_base "$(panel_host)" "$settings"
@@ -107,16 +81,18 @@ invite_link() {
   echo "$subscription_base$sub_id"
 }
 
-# new_subscription <telegram id>: a client with a random name on the invite inbounds; prints its subscription ID.
+# new_subscription <telegram id>: a client with a random name in the people's group, on every shared inbound; prints
+# its subscription ID.
 new_subscription() {
-  local sub_id
+  local sub_id inbounds
+  inbounds="$(api GET clients/list | shared_inbounds)" && [[ "$inbounds" != "[]" ]] || return 1
   sub_id="$(openssl rand -hex 8)"
   # Vision is what the VLESS TCP inbound needs; the panel keeps it off XHTTP and Hysteria2 per inbound.
   jq -nc --arg email "p-$(openssl rand -hex 4)" --arg sub_id "$sub_id" --argjson tg_id "$1" \
-    --argjson inbounds "[$INVITE_INBOUNDS]" '{
+    --arg group "$users_group" --argjson inbounds "$inbounds" '{
     client: {
       email: $email, subId: $sub_id, flow: "xtls-rprx-vision", enable: true, limitIp: 0, totalGB: 0,
-      expiryTime: 0, tgId: $tg_id, comment: "", reset: 0
+      expiryTime: 0, tgId: $tg_id, group: $group, comment: "", reset: 0
     },
     inboundIds: $inbounds
   }' | api POST clients/add -H 'Content-Type: application/json' --data-binary @- >/dev/null && echo "$sub_id"

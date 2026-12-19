@@ -10,8 +10,8 @@ As root on a fresh Debian 12/13 or Ubuntu 24.04 server.
 apt-get update && apt-get install -y git && git clone --depth 1 https://github.com/Efcolipt/bash-vless-reality-cloud-warp-xray.git /opt/vpn && /opt/vpn/install.sh node vpn.example.com "ssh-ed25519 AAAA... you@laptop"
 ```
 
-**Exit and bridge**, a node abroad that only a node in the users' country talks to (see [Bridge](#bridge)). The
-exit first, with the bridge's IP; it prints the link the bridge needs:
+**Exit and bridge**, a node abroad that only a node in Russia talks to (see [Bridge](#bridge)). The exit first, with
+the bridge's IP; it prints the link the bridge needs:
 
 ```bash
 apt-get update && apt-get install -y git && git clone --depth 1 https://github.com/Efcolipt/bash-vless-reality-cloud-warp-xray.git /opt/vpn && /opt/vpn/install.sh exit de.example.com <bridge ip> "ssh-ed25519 AAAA... you@laptop"
@@ -37,7 +37,7 @@ stop working; the new access line is printed at once and kept in `/root/vpn-ssh.
 The install runs as a systemd unit and the terminal only follows `/root/vpn-install.log`, so a dropped SSH session
 does not stop it: read the log from the hoster's console or after logging in again.
 
-Optional variables, set before the command (`COUNTRY=ir /opt/vpn/install.sh node …`):
+Optional variables, set before the command (`HEAD_IP=203.0.113.1 /opt/vpn/install.sh node …`):
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -45,7 +45,6 @@ Optional variables, set before the command (`COUNTRY=ir /opt/vpn/install.sh node
 | `XUI_ACME_EMAIL` | none | Email for Let's Encrypt notices. |
 | `SSH_USER`, `SSH_PORT` | random | The new SSH user and port, so you know them before the session that started the install drops. |
 | `HEAD_IP` | none | The head's IP: the node's panel answers only it, and the subscription port stays closed. |
-| `COUNTRY` | `ru` | The users' country code: its sites leave a bridge directly and a node through WARP; what it blocks (`<code>-blocked` in the panel's `geosite_<CODE>.dat` / `geoip_<CODE>.dat`, shipped for RU) and Telegram always leave abroad. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | none | A bridge probes its exit every 5 minutes and tells this chat when the exit stops or starts answering. |
 
 ## What a node gets
@@ -77,10 +76,11 @@ renewals.
   tunnel), Incy as an autorouting profile, Clash/Mihomo inside the YAML, JSON subscriptions embedded.
 - **Routing on the server**, in order: private addresses and BitTorrent blocked; `anthropic.com`, `claude.ai`,
   `statsig.com`, `sentry.io`, `githubusercontent.com` direct (before the ad filter, which contains
-  `statsig.anthropic.com`); ads blocked, plus the country's own ad list; OpenAI through Cloudflare WARP, because
-  it refuses many hosting addresses; what the users' country blocks (`<code>-blocked`) and Telegram direct, never
-  through WARP; the sites of the users' country (`COUNTRY`) through WARP, because many of them refuse foreign
-  hosting addresses. Spotify, Reddit, NVIDIA and others stay direct: through WARP they time out or stall.
+  `statsig.anthropic.com`); ads blocked, plus runetfreedom's Russian ad list; OpenAI through Cloudflare WARP,
+  because it refuses many hosting addresses; what Russia blocks (`ru-blocked` in the panel's `geosite_RU.dat` /
+  `geoip_RU.dat`) and Telegram direct, never through WARP; Russian sites (`geosite:category-ru`, `geoip:ru`) through
+  WARP, because many of them refuse foreign hosting addresses. Spotify, Reddit, NVIDIA and others stay direct: through
+  WARP they time out or stall.
   WARP dials Cloudflare's IPv4 endpoint: by name the core can pick the AAAA, which never answers.
 - **System.** Packages and the kernel upgraded first (the summary asks for a reboot when the kernel changed), BBR
   with fq and buffers sized for QUIC, MPTCP off (Go listens with it by default, and listening IPv4 MPTCP sockets
@@ -91,13 +91,25 @@ renewals.
 
 ## Several nodes behind a head
 
-1. Install the head with the command above.
-2. On the head: **Nodes → Add**, with the node's panel address `XUI_ACCESS_URL` and its API token
-   `XUI_API_TOKEN`, both from `/etc/x-ui/install-result.env` on the node.
-3. Manage clients and the nodes' inbounds on the head from then on: the head keeps its own copy of each inbound,
-   and an edit made on the node never reaches the subscription.
+The people's clients form the client group `users`: every member is on every shared inbound, and those inbounds are
+read from the panel each time (the ones all members are on), never written down.
 
+1. Install the head with the command above, and the node with `HEAD_IP` set to the head's address.
+2. Join the node from your machine:
+   `ssh <node> sudo cat /etc/x-ui/install-result.env | ssh <head> sudo /opt/vpn/install.sh join-node`
+   The head adds the node, its inbounds hand out the node's IP and come first in every subscription, the group's
+   clients are attached (which restarts only the new node's core), and the installer's `admin` client goes.
+3. Manage clients and inbounds on the head from then on: the head keeps its own copy of each inbound, and an edit
+   made on the node never reaches the subscription.
+4. A node that leaves: `install.sh drop-node <name>` on the head deletes its inbounds there and the node itself.
+   Clients keep their other inbounds; the server is the hoster's to delete.
+
+An exit of a [bridge](#bridge) serves only its bridge, so it is added by hand (**Nodes → Add**) and keeps `admin`.
 The head's address is in every user's subscription link, so keep it off the servers that carry traffic.
+
+Commands on the head reach the panel through `XUI_ACCESS_URL` and `XUI_API_TOKEN` in
+`/etc/x-ui/install-result.env`; a head installed without this repo needs that file with an `admin` token
+(`x-ui setting -getApiToken -tokenName repo -tokenScope admin`).
 
 ## Personal subscriptions through Telegram
 
@@ -105,30 +117,59 @@ One shared subscription link spreads beyond the people it was meant for, and eve
 the panel. With the invite bot each person takes a client of their own: open the invite link, press Start, get the
 subscription link, whose page holds the QR code and one-tap import.
 
-1. Create a bot with [@BotFather](https://t.me/BotFather); it must not be the panel's own Telegram bot, which
-   already polls for its token.
-2. On the head, with the inbounds every new client gets:
-   `INVITE_BOT_TOKEN=<token> /opt/vpn/install.sh invite-bot 27,26,28`
-   It prints the invite link, `https://t.me/<bot>?start=<code>`: share it with your people.
+1. Create a bot with [@BotFather](https://t.me/BotFather). It is the admins' only bot too: `install.sh watch`
+   turns the panel's own Telegram bot off and sends its messages through this one.
+2. On the head: `INVITE_BOT_TOKEN=<token> /opt/vpn/install.sh invite-bot`. It prints the invite link,
+   `https://t.me/<bot>?start=<code>`: share it with your people.
 
-A new client gets a random name (`p-1a2b3c4d`) and the person's Telegram ID, so writing to the bot again (the
-**Моя подписка** button) returns the same subscription, and the panel's own bot shows them their usage. Someone the
-panel does not know gets nothing without the code. Running the command again keeps the code and the link: that is how
-the new inbound IDs go in when the nodes change (attach the existing clients to them too). A leaked link needs a new
-code: delete `/etc/vpn-invite-bot.env` and run the command again. The old link then stops giving out subscriptions,
-the given ones keep working, and a stranger's client is disabled in the panel like any other.
+A new client gets a random name (`p-1a2b3c4d`), the group `users` with every shared inbound, and the person's
+Telegram ID, so writing to the bot again (the **Моя подписка** button) returns the same subscription. Someone the panel does not know gets nothing without the code. Running the command
+again keeps the code. A leaked link needs a new code: delete `/etc/vpn-invite-bot.env` and run the command again. The
+old link then stops giving out subscriptions, the given ones keep working, and a stranger's client is disabled in the
+panel like any other.
 
-The bot reaches the panel through `XUI_ACCESS_URL` and `XUI_API_TOKEN` in `/etc/x-ui/install-result.env`, like the
-other commands; a head installed without this repo needs that file with an `admin` token
-(`x-ui setting -getApiToken -tokenName repo -tokenScope admin`).
+## Watch
+
+`install.sh watch` on the head, after the invite bot, which carries every message to the admins named in the panel's
+Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so the admins have one bot.
+
+- **Every hour**, one picture, sent only when it changes:
+  - every shared exit reached the way a client reaches it, HTTPS to port 443 with a two-segment request, through
+    [Globalping](https://globalping.io) from every Russian home network it has probes in among the federal providers
+    and in St Petersburg (MGTS, Quantum, Beeline, MTS, Rostelecom, Ufanet, Dom.ru, SkyNet, Citytelecom), then pinged
+    from the same probes for the round trip and loss; the exit's node as the panel sees it (offline, Xray stopped);
+    the exit's subnet in [Red Atlas](https://atlas.redline.ac);
+  - the subscription server reached from the same networks;
+  - Red Atlas's 16 KB cut test of each exit's hoster on mobile networks (MTS, MegaFon), which Globalping has no
+    probes on;
+  - whether the register of blocked sites ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite))
+    lists an exit's domain, which is the SNI of every handshake;
+  - whose subscription has an end date or is off, who is online, the head's memory and disk.
+
+  Timings, the online count and the head's load do not count as a change; loss does when most networks see it.
+- **Every morning at 09:00 Moscow time** the same hourly run sends the picture anyway, with a link to the hoster
+  table and the panel's database as a file.
+- **Every login to the panel**, passed or failed, with the address it came from, as the panel logs it.
+
+## Hoster table
+
+Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes
+`hosters.md` and `hosters.json` to the `hosters` branch. A hoster is judged only on its subnets that MaxMind (through
+RIPEstat) places in the Netherlands or Germany, since a hoster in several countries has most of them elsewhere. Listed
+are the hosters with at least five such subnets measured by Red Atlas and no 16 KB cut, ranked by their average place
+over six checks of equal weight: the share of those subnets open from Russia (the lower end of its 95 % interval, so a
+few subnets weigh less), Red Atlas's 7-day trend, the ping and loss from two St Petersburg home networks (the same
+probes for every hoster), the transits into Russia that carry them (RETN, Arelion and the like), and whether their
+open subnets are registered abroad, not leased and not seized (Google and other services place users by the
+registration). The price breaks ties; payment from Russia, KYC and IP change are listed. Red Atlas adds new hosters and
+re-measures subnets daily, so the table follows them.
 
 ## Bridge
 
-Some providers block the address of a foreign server for their subscribers within days. A bridge is a node in the
-users' own country: users connect to its domestic address, the country's sites (`geosite:category-<COUNTRY>`,
-`geoip:<COUNTRY>`) leave from it directly and see a local address, and everything else, including what the
-country blocks and Telegram, goes on to the exit node over VLESS REALITY. The exit keeps its own routing (WARP, exceptions). Set `COUNTRY` to a code that has both lists
-in the geodata (`ru`, `ir`, …).
+Some providers block the address of a foreign server for their subscribers within days. A bridge is a node in
+Russia: users connect to its Russian address, Russian sites (`geosite:category-ru`, `geoip:ru`) leave from it
+directly and see a local address, and everything else, including what Russia blocks and Telegram, goes on to the exit
+node over VLESS REALITY. The exit keeps its own routing (WARP, exceptions).
 
 Providers block by address, whatever the SNI, and an address that carries many users' traffic goes first. So the
 exit's address must never reach a subscription: users get the bridge, and the exit answers the bridge alone.
@@ -206,9 +247,13 @@ To remove the panel: `x-ui uninstall`.
 
 | Path | What |
 |---|---|
-| `install.sh` | Entry point: `node`, `exit`, `bridge`, `head`, `share-address`, `invite-bot`, `update-geodata`, `check-exit`, `run-invite-bot`. |
+| `install.sh` | Entry point: `node`, `exit`, `bridge`, `head`, `share-address`, `join-node`, `drop-node`, `invite-bot`, `watch`, and what the timers and services run. |
 | `lib/monitor.sh` | A bridge's exit check and its Telegram message. |
+| `lib/head.sh` | The people's client group, the shared inbounds read from the panel, a node joining and leaving the head. |
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
+| `lib/watch.sh` | The admins' messages: the hourly check from Russian networks, the morning report with the database, panel logins. |
+| `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published to the `hosters` branch by `.github/workflows/hosters.yml`. |
+| `tests/run.sh` | The watch, a bridge's exit outbound and exit check, and `share-address` against canned answers; `.github/workflows/shell.yml` runs it on Debian 12 for every pull request that touches the scripts. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |
 | `lib/decoy.sh` | Caddy decoy site for self-steal REALITY. |

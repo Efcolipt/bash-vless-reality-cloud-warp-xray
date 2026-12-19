@@ -1,0 +1,46 @@
+name: hosters
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/hosters/**
+      - .github/workflows/hosters.yml
+
+permissions:
+  contents: write
+
+jobs:
+  table:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/hosters/go.mod
+      - name: Vet
+        working-directory: tools/hosters
+        run: go vet ./...
+      - name: Build the table
+        working-directory: tools/hosters
+        run: go run . "$RUNNER_TEMP/table"
+      - name: Show the table
+        run: head -n 30 "$RUNNER_TEMP/table/hosters.md"
+      - name: Publish to the hosters branch
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin hosters >/dev/null; then
+            git fetch -q origin hosters
+            git worktree add -q -B hosters "$RUNNER_TEMP/branch" origin/hosters
+          else
+            git worktree add -q --orphan -b hosters "$RUNNER_TEMP/branch"
+          fi
+          cp "$RUNNER_TEMP/table/hosters.md" "$RUNNER_TEMP/table/hosters.json" "$RUNNER_TEMP/branch/"
+          cd "$RUNNER_TEMP/branch"
+          git add hosters.md hosters.json
+          git commit -q -m "chore: hosters table $(date -u +%F)"
+          git push -q origin hosters

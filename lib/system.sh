@@ -1,4 +1,4 @@
-# Server basics shared by the node and the head: packages, kernel, SSH, firewall, fail2ban.
+# Server basics shared by the node and the head: packages, kernel, SSH, firewall, fail2ban, Telegram, timers.
 
 log() { printf '\033[32m==>\033[0m %s\n' "$*"; }
 die() {
@@ -20,6 +20,64 @@ telegram() {
 # require_ipv4 <value> <name>: an address from the command line goes into firewall rules, which are written last.
 require_ipv4() { [[ "$1" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "$2 must be an IPv4 address, not '$1'."; }
 
+# resolve_ipv4 <host>: its first IPv4 address; fails when the name does not resolve.
+resolve_ipv4() { getent ahostsv4 "$1" | awk 'NR == 1 { print $1; found = 1 } END { exit !found }'; }
+
+# schedule <unit> <install.sh command> <description> <timer lines> [environment file]: the command as a oneshot
+# service on a timer, started now.
+schedule() {
+  local unit="$1" command="$2" description="$3" timer="$4" environment="${5:-}"
+  cat >"/etc/systemd/system/$unit.service" <<UNIT
+[Unit]
+Description=$description
+
+[Service]
+Type=oneshot
+${environment:+EnvironmentFile=$environment}
+ExecStart=$root/install.sh $command
+UNIT
+  cat >"/etc/systemd/system/$unit.timer" <<UNIT
+[Unit]
+Description=$description
+
+[Timer]
+$timer
+
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --now -q "$unit.timer"
+}
+
+# daemon <unit> <install.sh command> <description> [environment file]: the command as a service beside the panel,
+# started again whenever it ends, restarted now.
+daemon() {
+  local unit="$1" command="$2" description="$3" environment="${4:-}"
+  cat >"/etc/systemd/system/$unit.service" <<UNIT
+[Unit]
+Description=$description
+After=network-online.target x-ui.service
+Wants=network-online.target
+
+[Service]
+${environment:+EnvironmentFile=$environment}
+ExecStart=$root/install.sh $command
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable -q "$unit.service"
+  systemctl restart "$unit.service"
+}
+
 install_packages() {
   command -v apt-get >/dev/null || die "Debian or Ubuntu is required."
   apt-get update -q
@@ -29,8 +87,6 @@ install_packages() {
 }
 
 default_interface() { ip -o -4 route show default | awk '{ print $5; exit }'; }
-
-ssh_ports() { sshd -T | awk '$1 == "port" { print $2 }' | paste -sd, -; }
 
 tune_kernel() {
   log "Kernel: BBR, fq and buffers sized for QUIC"
@@ -78,26 +134,19 @@ ssh_access_file=/root/vpn-ssh.txt
 # printed and kept in $ssh_access_file at once, so a later failed step cannot lock the owner out, and a
 # rerun keeps that user instead of adding another one.
 harden_ssh() {
-  local public_key="$1" key_file port group ssh_user ssh_password
+  local public_key="$1" port ssh_user ssh_password
   if [[ -s "$ssh_access_file" ]]; then
     log "SSH already hardened: $(head -1 "$ssh_access_file")"
     return 0
   fi
-  key_file="$(mktemp)"
-  printf '%s\n' "$public_key" >"$key_file"
-  ssh-keygen -l -f "$key_file" >/dev/null 2>&1 || {
-    rm -f "$key_file"
-    die "Not an SSH public key: $public_key"
-  }
-  rm -f "$key_file"
+  ssh-keygen -l -f - <<<"$public_key" >/dev/null 2>&1 || die "Not an SSH public key: $public_key"
 
   log "SSH: new sudo user, random port, key login only"
   # SSH_USER and SSH_PORT let a remote operator know the new access before the session that started it drops.
   ssh_user="${SSH_USER:-$(shuf -n 1 -e orbit falcon cedar quartz harbor lumen nimbus ember tundra vertex)$(shuf -i 1000-9999 -n 1)}"
   ssh_password="$(openssl rand -base64 24 | tr -d '/+=' | head -c 20)"
   port="${SSH_PORT:-$(shuf -i 20000-49000 -n 1)}"
-  getent group sudo >/dev/null && group=sudo || group=wheel
-  useradd -m -s /bin/bash -G "$group" "$ssh_user"
+  useradd -m -s /bin/bash -G sudo "$ssh_user"
   echo "$ssh_user:$ssh_password" | chpasswd
   install -d -m 700 -o "$ssh_user" -g "$ssh_user" "/home/$ssh_user/.ssh"
   printf '%s\n' "$public_key" >"/home/$ssh_user/.ssh/authorized_keys"
@@ -136,7 +185,7 @@ protect() {
   local rule rule_lines=""
   shift 3
   for rule in "$@"; do rule_lines+=$'\n\t\t'"$rule"; done
-  ssh_port_list="$(ssh_ports)"
+  ssh_port_list="$(sshd -T | awk '$1 == "port" { print $2 }' | paste -sd, -)"
   interface="$(default_interface)"
   log "Firewall: drop everything but SSH ($ssh_port_list) and the VPN ports"
   [[ -n "$udp_ports" ]] && udp_rule="udp dport { $udp_ports } accept"
