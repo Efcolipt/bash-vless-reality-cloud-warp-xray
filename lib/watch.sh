@@ -4,7 +4,8 @@
 # Red Atlas tells whether the exits' hosters are cut on mobile networks, the register is searched for the exits'
 # domains, and the panel tells whose subscription ends or is off. The admins hear when that picture changes; every
 # morning they get it anyway with the hoster table and the panel's database. A node the panel loses or whose Xray
-# stops reaches them within a minute, and logins to the panel as the panel logs them.
+# stops reaches them within a minute, Red Atlas's confirmed change of an exit's subnet as it happens, and logins to the
+# panel as the panel logs them.
 
 watch_state=/var/lib/vpn-watch/exits
 nodes_state=/var/lib/vpn-watch/nodes
@@ -18,7 +19,8 @@ node_trouble='def trouble: . as $node | if $node.status != "online" then "нет
 watch_networks='{"25513":"МГТС","12418":"Quantum","3216":"Билайн","8359":"МТС","12389":"Ростелеком","24955":"Уфанет","41733":"Дом.ру СПб","51570":"Дом.ру СПб-2","35807":"SkyNet","28762":"Ситителеком"}'
 watch_register=https://github.com/runetfreedom/russia-blocked-geosite/releases/latest/download/ru-blocked.txt
 
-# install_watch: the hourly check with the morning report, the node and login watches, then the panel's own bot goes off.
+# install_watch: the hourly check with the morning report, the node, Red Atlas and login watches, then the panel's own
+# bot goes off.
 install_watch() {
   require_root
   [[ -s "$invite_env" ]] || die "Install the invite bot first: the watch writes through it."
@@ -29,6 +31,7 @@ install_watch() {
   schedule vpn-nodes watch-nodes "Tell the admins when a node goes down or comes back" \
     $'OnBootSec=1min\nOnUnitActiveSec=1min\nAccuracySec=5s' "$invite_env"
   daemon vpn-panel-logins watch-logins "Tell the admins of every login to the panel" "$invite_env"
+  daemon vpn-atlas-events watch-atlas "Tell the admins when Red Atlas confirms a change of an exit's subnet" "$invite_env"
   # tgBotChatId stays: it names the admins the invite bot writes to.
   api POST setting/all | jq -c '.tgBotEnable = false' |
     api POST setting/update -H 'Content-Type: application/json' --data-binary @- >/dev/null
@@ -125,14 +128,14 @@ add_fact() {
 
 # exit_fact <exit> <address>: the exit reached and pinged from the fixed networks, with Red Atlas's verdict on its
 # subnet. Loss counts as a change when it is the median, so most networks see it; the node's trouble is told by
-# watch_nodes, so here it only explains the line.
+# watch_nodes and Red Atlas's verdict by watch_atlas, so here they only explain the line.
 exit_fact() {
   local reach ping
   reach="$(reach_from_russia "$2" 443)" && ping="$(ping_from_russia "$2" "$reach")" || return
   curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$2" |
     jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" '(.subnet // {}) as $atlas
-      | {kind: "exit", node: $exit.node, closed: $reach.closed, lossy: (($ping.loss // 0) > 0), atlas: $atlas.status,
-        hoster: $atlas.hoster_id, now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down}}'
+      | {kind: "exit", node: $exit.node, closed: $reach.closed, lossy: (($ping.loss // 0) > 0), hoster: $atlas.hoster_id,
+        now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down, atlas: $atlas.status}}'
 }
 
 # subscription_fact <settings>: the subscription server reached from the fixed networks.
@@ -186,7 +189,7 @@ picture_text() {
         + (if .now.ms then " · пинг \(.now.ms | round) мс" else "" end)
         + (if .lossy then " · потери \(.now.loss | round)%" else "" end)
         + ({partial: "не из всех сетей", mixed: "часть адресов закрыта", blocked: "заблокирован", down: "не работает"}
-          [.atlas // ""] | if . then " · Red Atlas: \(.)" else "" end)
+          [.now.atlas // ""] | if . then " · Red Atlas: \(.)" else "" end)
       end
     elif .kind == "subscription" then
       "📥 Подписка " + (if .closed == [] then "🟢" else "🔴 закрыта: \(.closed | names)" end)
@@ -248,6 +251,39 @@ ping_from_russia() {
     '{type: "ping", target: $target, locations: .id, measurementOptions: {packets: 10}}' <<<"$2")" \
     'def median: sort | if length == 0 then null else (.[(length - 1) / 2 | floor] + .[length / 2 | floor]) / 2 end;
       [.results[].result.stats | select(.avg != null)] | {ms: (map(.avg) | median), loss: (map(.loss) | median)}'
+}
+
+# watch_atlas: Red Atlas's confirmed status changes of the exits' subnets as they happen, from its event stream for each
+# exit's hoster; one stream ending ends the service, and systemd starts them all again.
+watch_atlas() {
+  local subnets hoster
+  load_panel
+  subnets="$(shared_exits "$(api GET clients/list)" | jq -r '.[] | "\(.address)\t\(.node)"' |
+    while IFS=$'\t' read -r address node; do
+      curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$address" |
+        jq -c --arg node "$node" '.subnet // empty | {net, hoster: .hoster_id, node: $node}'
+    done | jq -sc .)"
+  for hoster in $(jq -r 'map(.hoster) | unique[]' <<<"$subnets"); do
+    stream_atlas "$hoster" "$subnets" &
+  done
+  wait -n
+}
+
+# stream_atlas <hoster> <subnets>: tells the admins of every change event for one of the subnets in the hoster's stream;
+# only a change's data is read, the summaries and fresh checks between them are not.
+stream_atlas() {
+  local line event="" text
+  curl -fsSN "https://atlas.redline.ac/api/v1/stream?hoster=$1" | while read -r line; do
+    case "$line" in
+      "event: "*) event="${line#event: }" ;;
+      "data: "*)
+        [[ "$event" == change ]] || continue
+        text="$(jq -r --argjson subnets "$2" '. as $e | first($subnets[] | select(.net == $e.net))
+          | "🛰 <b>\(.node | @html)</b> · Red Atlas: \($e.was_text | @html) → \($e.status_text | @html)"' <<<"${line#data: }")"
+        [[ -z "$text" ]] || tell_admins "$(api POST setting/all)" "$text" || :
+        ;;
+    esac
+  done
 }
 
 # watch_logins: tells the admins of every login to the panel as the panel logs it, from where and whether it passed.

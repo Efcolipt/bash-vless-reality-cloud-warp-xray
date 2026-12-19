@@ -151,6 +151,8 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
   table and the panel's database as a file.
 - **Every minute** the panel's node list: a node the panel cannot reach or whose Xray stopped, and its return, are
   told at once. The panel checks its nodes every 5 s but tells only its own bot and its web page.
+- **As Red Atlas confirms it**, a status change of an exit's subnet, from its event stream for each exit's hoster; the
+  hourly picture shows Red Atlas's verdict but leaves telling its change to the stream.
 - **Every login to the panel**, passed or failed, with the address it came from, as the panel logs it.
 
 ## Hoster table
