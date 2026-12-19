@@ -22,7 +22,10 @@ equal() {
 load_panel() { :; }
 sleep() { :; }
 date() { echo 12; }
-reply() { echo "$1" >>"$work/told"; }
+reply() {
+  echo "$1" >>"$work/told"
+  printf '%s' "$2" >"$work/text"
+}
 telegram() { echo "$6" >"$work/telegram"; }
 
 # The canned answers are named apart from the locals of the functions that ask for them, which a stub would read.
@@ -39,6 +42,8 @@ panel_inbounds='[
     "streamSettings":{"tlsSettings":{"serverName":"de.example.com"}}},
   {"id":3,"enable":true,"nodeId":8,"shareAddr":"203.0.113.9",
     "streamSettings":{"realitySettings":{"serverNames":["cdn.nl.example.org"]}}}]'
+panel_nodes='[{"id":7,"name":"de02","enable":true,"status":"online","xrayState":"running"},
+  {"id":8,"name":"nl02","enable":true,"status":"offline","xrayState":"running"}]'
 exit_answer=""
 atlas_down=""
 
@@ -48,10 +53,7 @@ api() {
     "POST setting/all") echo "$panel_settings" ;;
     "GET clients/list") echo "$panel_clients" ;;
     "GET inbounds/list") echo "$panel_inbounds" ;;
-    "GET nodes/list")
-      echo '[{"id":7,"name":"de02","status":"online","xrayState":"running"},
-        {"id":8,"name":"nl02","status":"offline","xrayState":"running"}]'
-      ;;
+    "GET nodes/list") echo "$panel_nodes" ;;
     "POST clients/onlines") echo '["anna"]' ;;
     "GET server/status") echo '{"mem":{"current":1,"total":4},"disk":{"current":1,"total":2}}' ;;
     "POST inbounds/update/"*) echo "$2 $(cat)" >>"$work/updates" ;;
@@ -111,10 +113,10 @@ curl() {
 # The hourly watch: every fact, the requests to Globalping, and the admins told once per change.
 watch_state="$work/state"
 closed='"closed":["Билайн","AS99999"]'
-now='"now":{"ms":12.5,"loss":5}'
-expected='[{"kind":"exit","node":"de02","down":null,'"$closed"',"lossy":true,"atlas":"partial","hoster":"h1",'"$now"'}'
-expected+=',{"kind":"exit","node":"nl02","down":"нет связи с панелью",'"$closed"',"lossy":true,"atlas":null,'
-expected+='"hoster":null,'"$now"'},{"kind":"subscription",'"$closed"'}'
+expected='[{"kind":"exit","node":"de02",'"$closed"',"lossy":true,"atlas":"partial","hoster":"h1",'
+expected+='"now":{"ms":12.5,"loss":5,"down":null}}'
+expected+=',{"kind":"exit","node":"nl02",'"$closed"',"lossy":true,"atlas":null,"hoster":null,'
+expected+='"now":{"ms":12.5,"loss":5,"down":"нет связи с панелью"}},{"kind":"subscription",'"$closed"'}'
 expected+=',{"kind":"mobile","hosters":[{"name":"Hoster One","cut":["МТС"]}]}'
 expected+=',{"kind":"register","listed":["example.org"]}'
 expected+=',{"kind":"panel","ends":["anna до 15.01"],"off":["boris"],"now":{"online":1,"ram":25,"disk":50}}]'
@@ -143,6 +145,18 @@ watch_check
 equal "nothing told with a source down" $'100\n200' "$(<"$work/told")"
 equal "the exit not checked" '{"kind":"exit","node":"nl02","failed":true}' "$(jq -c '.[1]' <<<"$picture_facts")"
 equal "the state kept" "$(jq -c 'map(del(.now))' <<<"$expected")" "$(<"$watch_state")"
+
+# The node watch: one message when a node goes down, none while nothing changes, one when it comes back.
+nodes_state="$work/nodes"
+watch_nodes
+equal "the node down" "🔴 <b>nl02</b> · нет связи с панелью" "$(<"$work/text")"
+watch_nodes
+equal "nothing told without a change" 4 "$(wc -l <"$work/told")"
+panel_nodes='[{"id":7,"name":"de02","enable":true,"status":"online","xrayState":"stopped","xrayError":""},
+  {"id":8,"name":"nl02","enable":true,"status":"online","xrayState":"running"}]'
+watch_nodes
+equal "the node back, another's Xray stopped" $'🔴 <b>de02</b> · Xray: stopped\n🟢 <b>nl02</b> · снова на связи' \
+  "$(<"$work/text")"
 
 # A bridge's exit outbound from the exit's link; an empty fingerprint falls back to firefox.
 expected='{"tag":"exit","protocol":"vless","settings":{"vnext":[{"address":"203.0.113.7","port":443,"users":['
