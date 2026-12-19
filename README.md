@@ -139,7 +139,9 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
     and in St Petersburg (MGTS, Quantum, Beeline, MTS, Rostelecom, Ufanet, Dom.ru, SkyNet, Citytelecom), then pinged
     from the same probes for the round trip and loss; the exit's node as the panel sees it (offline, Xray stopped);
     the exit's subnet in [Red Atlas](https://atlas.redline.ac);
-  - the subscription server reached from the same networks;
+  - the subscription server reached from the same networks, and the links it hands out checked as a careful client
+    would (VLESS REALITY with a public key, short ID and fingerprint, Vision over TCP, no unverified certificates);
+  - each exit's address on the spam blocklists that answer the head (Barracuda, SpamCop, UCEPROTECT, PSBL);
   - Red Atlas's 16 KB cut test of each exit's hoster on mobile networks (MTS, MegaFon), which Globalping has no
     probes on;
   - whether the register of blocked sites ([runetfreedom](https://github.com/runetfreedom/russia-blocked-geosite))
