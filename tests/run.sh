@@ -22,6 +22,8 @@ equal() {
 load_panel() { :; }
 sleep() { :; }
 date() { echo 12; }
+# The blocklists answer their test address; SpamCop lists de02's.
+getent() { [[ "$2" == 2.0.0.127.* || "$2" == 5.113.0.203.bl.spamcop.net ]]; }
 reply() {
   echo "$1" >>"$work/told"
   printf '%s' "$2" >"$work/text"
@@ -105,6 +107,7 @@ curl() {
       ;;
     "$watch_register") printf '%s\n' domain:other.test domain:example.org domain:de.example.com.evil ;;
     "https://speed.cloudflare.com/__down?bytes=1048576") echo 1250000 ;;
+    https://head.example.com:2096/sub/w1) printf '%s' "$links" | base64 -w0 ;;
     https://chatgpt.com/cdn-cgi/trace) printf 'ip=203.0.113.5\nloc=NL\n' ;;
     https://claude.ai/cdn-cgi/trace) printf 'ip=203.0.113.5\nloc=RU\n' ;;
     https://www.youtube.com/premium) echo '<p>YouTube Premium is not available in your country.</p>' ;;
@@ -120,9 +123,9 @@ curl() {
 # The hourly watch: every fact, the requests to Globalping, and the admins told once per change.
 watch_state="$work/state"
 closed='"closed":["Билайн","AS99999"]'
-expected='[{"kind":"exit","node":"de02",'"$closed"',"lossy":true,"hoster":"h1","services":null,'
+expected='[{"kind":"exit","node":"de02",'"$closed"',"lossy":true,"hoster":"h1","services":null,"dnsbl":["bl.spamcop.net"],'
 expected+='"now":{"ms":12.5,"loss":5,"down":null,"atlas":"partial","mbps":null}}'
-expected+=',{"kind":"exit","node":"nl02",'"$closed"',"lossy":true,"hoster":null,"services":null,'
+expected+=',{"kind":"exit","node":"nl02",'"$closed"',"lossy":true,"hoster":null,"services":null,"dnsbl":[],'
 expected+='"now":{"ms":12.5,"loss":5,"down":"нет связи с панелью","atlas":null,"mbps":null}},{"kind":"subscription",'"$closed"'}'
 expected+=',{"kind":"mobile","hosters":[{"name":"Hoster One","cut":["МТС"]}]}'
 expected+=',{"kind":"register","listed":["example.org"]}'
@@ -164,6 +167,16 @@ panel_nodes='[{"id":7,"name":"de02","enable":true,"status":"online","xrayState":
 watch_nodes
 equal "the node back, another's Xray stopped" $'🔴 <b>de02</b> · Xray: stopped\n🟢 <b>nl02</b> · снова на связи' \
   "$(<"$work/text")"
+
+# The watch's links: one VLESS TCP REALITY link lost Vision and accepts any certificate, the XHTTP and Hysteria2 ones
+# are sound.
+panel_settings='{"subPort":2096,"subPath":"/sub/","tgBotChatId":"100, 200:5"}'
+links='vless://u@203.0.113.5:443?type=tcp&security=reality&pbk=K&sid=S&fp=firefox&flow=xtls-rprx-vision&sni=a#one
+vless://u@203.0.113.9:443?type=tcp&security=reality&pbk=K&sid=S&fp=firefox&allowInsecure=1#two
+vless://u@203.0.113.5:11849?type=xhttp&security=reality&pbk=K&sid=S&fp=firefox#three
+hysteria2://p@203.0.113.5:11274?security=tls&sni=a#four'
+equal "the links" '{"kind":"links","problems":["203.0.113.9:443: принимает чужой сертификат","203.0.113.9:443: нет Vision"]}' \
+  "$(links_fact "$panel_settings" '[{"email":"watch","subId":"w1"}]')"
 
 # What services make of an exit, through the watch's client: Claude refuses Russia, YouTube Premium is not sold there,
 # Google asks a captcha; an exit without a VLESS REALITY TCP inbound is not asked.

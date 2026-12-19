@@ -23,6 +23,9 @@ watch_client=watch
 watch_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 # Countries OpenAI and Anthropic do not serve.
 watch_unserved='RU BY CN HK IR KP SY CU'
+# Spam blocklists that answer the head's resolver, which Spamhaus refuses as a public one; services meet an address on
+# them with captchas and refusals.
+watch_dnsbls='b.barracudacentral.org bl.spamcop.net dnsbl-1.uceprotect.net psbl.surriel.com'
 
 # install_watch: the hourly check with the morning report, the node, Red Atlas and login watches, then the panel's own
 # bot goes off.
@@ -116,6 +119,7 @@ picture() {
     add_fact "$unchecked" exit_fact "$exit" "$address" "$uuid"
   done < <(jq -r '.[] | "\({kind: "exit", node, failed: true})\t\(.)\t\(.address)"' <<<"$exits")
   add_fact '{"kind":"subscription","failed":true}' subscription_fact "$1"
+  [[ -z "$uuid" ]] || add_fact '{"kind":"links","failed":true}' links_fact "$1" "$clients"
   add_fact '{"kind":"mobile","failed":true}' mobile_fact "[$picture_facts]"
   add_fact '{"kind":"register","failed":true}' register_fact "$exits"
   add_fact '{"kind":"panel","failed":true}' panel_fact "$clients"
@@ -139,15 +143,47 @@ add_fact() {
 # change when it is the median, so most networks see it; the node's trouble is told by watch_nodes and Red Atlas's
 # verdict by watch_atlas, so here they only explain the line.
 exit_fact() {
-  local reach ping services='{}'
+  local reach ping services='{}' dnsbl
   reach="$(reach_from_russia "$2" 443)" && ping="$(ping_from_russia "$2" "$reach")" || return
   [[ -z "$3" ]] || services="$(exit_services "$1" "$3")"
+  dnsbl="$(dnsbl_of "$2")"
   curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$2" |
-    jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" --argjson services "$services" '
-      (.subnet // {}) as $atlas
+    jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" --argjson services "$services" \
+      --argjson dnsbl "$dnsbl" '(.subnet // {}) as $atlas
       | {kind: "exit", node: $exit.node, closed: $reach.closed, lossy: (($ping.loss // 0) > 0), hoster: $atlas.hoster_id,
-        services: $services.services,
+        services: $services.services, dnsbl: $dnsbl,
         now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down, atlas: $atlas.status, mbps: $services.mbps}}'
+}
+
+# dnsbl_of <address>: the blocklists that list the address, as a JSON array; a list that does not list its own test
+# address, 127.0.0.2, is not answering this run and is left out.
+dnsbl_of() {
+  local reversed zone listed=()
+  reversed="$(awk -F. '{ print $4 "." $3 "." $2 "." $1 }' <<<"$1")"
+  for zone in $watch_dnsbls; do
+    getent ahostsv4 "2.0.0.127.$zone" >/dev/null || continue
+    ! getent ahostsv4 "$reversed.$zone" >/dev/null || listed+=("$zone")
+  done
+  jq -nc '$ARGS.positional' --args "${listed[@]}"
+}
+
+# links_fact <settings> <clients>: the links the watch's own subscription hands out, checked as a careful client
+# would: VLESS REALITY carries a public key, a short ID and a fingerprint, over TCP it carries Vision, and no link
+# accepts a certificate it cannot verify.
+links_fact() {
+  local sub_id
+  sub_id="$(jq -r --arg email "$watch_client" '.[] | select(.email == $email) | .subId' <<<"$2")"
+  set_subscription_base "$(panel_host)" "$1"
+  curl -fsSk -m 30 "$subscription_base$sub_id" | base64 -d | jq -Rsc '
+    [split("\n")[] | capture("^(?<scheme>[a-z0-9]+)://[^@]*@(?<host>[^?#]+)(\\?(?<query>[^#]*))?")
+      | .params = ((.query // "") | split("&") | map(split("=") | {key: .[0], value: (.[1] // "")}) | from_entries)]
+    | {kind: "links", problems: [.[] | . as $link | $link.params as $p
+      | ((if ($p.allowInsecure // $p.insecure // "0") == "1" then "принимает чужой сертификат" else empty end),
+        (if $link.scheme == "vless" and $p.security == "reality"
+          then ("pbk", "sid", "fp") | select(($p[.] // "") == "") | "нет " + . else empty end),
+        (if $link.scheme == "vless" and $p.security == "reality" and ($p.type // "tcp") == "tcp"
+          and $p.flow != "xtls-rprx-vision" then "нет Vision" else empty end))
+      | "\($link.host): \(.)"]}'
 }
 
 # exit_services <exit> <client uuid>: how services see the exit's address, through a client of the exit that the head
@@ -245,7 +281,7 @@ panel_fact() {
 picture_text() {
   jq -r 'def names: map(@html) | join(", ");
     .[] | if .failed then
-      "❔ " + {exit: "<b>\(.node | @html)</b>", subscription: "Подписка", mobile: "Мобильные", register: "РКН",
+      "❔ " + {exit: "<b>\(.node | @html)</b>", subscription: "Подписка", links: "Ссылки", mobile: "Мобильные", register: "РКН",
         panel: "Панель"}[.kind] + " · не проверено"
     elif .kind == "exit" then
       if .now.down then "🔴 <b>\(.node | @html)</b> · \(.now.down | @html)"
@@ -256,12 +292,15 @@ picture_text() {
         + (if .lossy then " · потери \(.now.loss | round)%" else "" end)
         + ({partial: "не из всех сетей", mixed: "часть адресов закрыта", blocked: "заблокирован", down: "не работает"}
           [.now.atlas // ""] | if . then " · Red Atlas: \(.)" else "" end)
+        + (if (.dnsbl // []) == [] then "" else " · в спам-листах: \(.dnsbl | names)" end)
         + (if .services == null then ""
           elif .now.mbps == null then "\n   🚫 туннель с головы не возит трафик"
           else " · \(.now.mbps) Мбит/с"
             + ([.services | to_entries[] | select(.value | not) | .key | @html]
               | if . == [] then "" else "\n   🌍 не работает: " + join(", ") end) end)
       end
+    elif .kind == "links" then
+      "🔗 Ссылки " + (if .problems == [] then "✅" else "⚠️ \(.problems | names)" end)
     elif .kind == "subscription" then
       "📥 Подписка " + (if .closed == [] then "🟢" else "🔴 закрыта: \(.closed | names)" end)
     elif .kind == "mobile" then
