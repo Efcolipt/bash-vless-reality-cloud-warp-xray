@@ -18,6 +18,11 @@ node_trouble='def trouble: . as $node | if $node.status != "online" then "нет
 # Citytelecom). It has none on mobile networks, MegaFon, T2 or Yota.
 watch_networks='{"25513":"МГТС","12418":"Quantum","3216":"Билайн","8359":"МТС","12389":"Ростелеком","24955":"Уфанет","41733":"Дом.ру СПб","51570":"Дом.ру СПб-2","35807":"SkyNet","28762":"Ситителеком"}'
 watch_register=https://github.com/runetfreedom/russia-blocked-geosite/releases/latest/download/ru-blocked.txt
+# The client the watch reaches the exits as, and how it introduces itself to the services it asks about them.
+watch_client=watch
+watch_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+# Countries OpenAI and Anthropic do not serve.
+watch_unserved='RU BY CN HK IR KP SY CU'
 
 # install_watch: the hourly check with the morning report, the node, Red Atlas and login watches, then the panel's own
 # bot goes off.
@@ -32,6 +37,8 @@ install_watch() {
     $'OnBootSec=1min\nOnUnitActiveSec=1min\nAccuracySec=5s' "$invite_env"
   daemon vpn-panel-logins watch-logins "Tell the admins of every login to the panel" "$invite_env"
   daemon vpn-atlas-events watch-atlas "Tell the admins when Red Atlas confirms a change of an exit's subnet" "$invite_env"
+  # The watch reaches each exit as a client of its own, in the people's group so every new node serves it too.
+  api GET "clients/get/$watch_client" >/dev/null 2>&1 || add_member "$watch_client" 0 >/dev/null
   # tgBotChatId stays: it names the admins the invite bot writes to.
   api POST setting/all | jq -c '.tgBotEnable = false' |
     api POST setting/update -H 'Content-Type: application/json' --data-binary @- >/dev/null
@@ -97,15 +104,16 @@ morning_report() {
 # going wrong (timings, the online count, the head's load) under "now"; fails when a source did not answer, whose fact
 # then says so.
 picture() {
-  local clients exits unchecked exit address failed=0
+  local clients exits unchecked exit address uuid failed=0
   if ! clients="$(api GET clients/list)" || ! exits="$(shared_exits "$clients")"; then
     picture_facts='[{"kind":"panel","failed":true}]'
     return 1
   fi
   picture_facts=""
+  uuid="$(jq -r --arg email "$watch_client" '.[] | select(.email == $email) | .uuid' <<<"$clients")"
   # One row per exit: its failed fact, the exit and its address, which every check of the exit starts from.
   while IFS=$'\t' read -r unchecked exit address; do
-    add_fact "$unchecked" exit_fact "$exit" "$address"
+    add_fact "$unchecked" exit_fact "$exit" "$address" "$uuid"
   done < <(jq -r '.[] | "\({kind: "exit", node, failed: true})\t\(.)\t\(.address)"' <<<"$exits")
   add_fact '{"kind":"subscription","failed":true}' subscription_fact "$1"
   add_fact '{"kind":"mobile","failed":true}' mobile_fact "[$picture_facts]"
@@ -127,15 +135,73 @@ add_fact() {
 }
 
 # exit_fact <exit> <address>: the exit reached and pinged from the fixed networks, with Red Atlas's verdict on its
-# subnet. Loss counts as a change when it is the median, so most networks see it; the node's trouble is told by
-# watch_nodes and Red Atlas's verdict by watch_atlas, so here they only explain the line.
+# subnet, and what services make of it through the watch's client; the services count as a change. Loss counts as a
+# change when it is the median, so most networks see it; the node's trouble is told by watch_nodes and Red Atlas's
+# verdict by watch_atlas, so here they only explain the line.
 exit_fact() {
-  local reach ping
+  local reach ping services='{}'
   reach="$(reach_from_russia "$2" 443)" && ping="$(ping_from_russia "$2" "$reach")" || return
+  [[ -z "$3" ]] || services="$(exit_services "$1" "$3")"
   curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$2" |
-    jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" '(.subnet // {}) as $atlas
+    jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" --argjson services "$services" '
+      (.subnet // {}) as $atlas
       | {kind: "exit", node: $exit.node, closed: $reach.closed, lossy: (($ping.loss // 0) > 0), hoster: $atlas.hoster_id,
-        now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down, atlas: $atlas.status}}'
+        services: $services.services,
+        now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down, atlas: $atlas.status, mbps: $services.mbps}}'
+}
+
+# exit_services <exit> <client uuid>: how services see the exit's address, through a client of the exit that the head
+# runs for the checks; {} where the exit has no VLESS REALITY TCP inbound to reach it by.
+exit_services() {
+  local folder port pid
+  jq -e .reality <<<"$1" >/dev/null || {
+    echo '{}'
+    return
+  }
+  folder="$(mktemp -d)" port="$(shuf -i 40000-49999 -n 1)"
+  jq -n --argjson exit "$1" --arg uuid "$2" --argjson port "$port" '$exit.reality as $r | {
+    log: {loglevel: "none"},
+    inbounds: [{listen: "127.0.0.1", port: $port, protocol: "socks"}],
+    outbounds: [{
+      protocol: "vless",
+      settings: {vnext: [{address: $exit.address, port: $r.port,
+        users: [{id: $uuid, encryption: "none", flow: "xtls-rprx-vision"}]}]},
+      streamSettings: {network: "tcp", security: "reality", realitySettings: {serverName: $r.serverName,
+        fingerprint: $r.fingerprint, publicKey: $r.publicKey, shortId: $r.shortId, spiderX: "/"}}
+    }]}' >"$folder/config.json"
+  "$(xray_binary)" run -c "$folder/config.json" >/dev/null 2>&1 &
+  pid=$!
+  for _ in {1..20}; do
+    ! ss -Hltn "sport = :$port" | grep -q . || break
+    sleep 0.25
+  done
+  services_through "$port"
+  kill "$pid" 2>/dev/null || :
+  wait "$pid" 2>/dev/null || :
+  rm -rf "$folder"
+}
+
+# services_through <port>: through the SOCKS proxy on the port, whether ChatGPT and Claude serve its country, YouTube
+# Premium is sold there, Netflix plays its whole catalogue and Google searches without a captcha (HosterGuide's
+# bench.sh checks), and the Mbit/s of a 1 MB download, which proves the tunnel carries bulk.
+services_through() {
+  local via=(-x "socks5h://127.0.0.1:$1" -A "$watch_agent" -sS --max-time 15) speed chatgpt claude premium netflix search
+  speed="$(curl "${via[@]}" -o /dev/null -w '%{speed_download}' 'https://speed.cloudflare.com/__down?bytes=1048576')" ||
+    speed=""
+  chatgpt="$(curl "${via[@]}" https://chatgpt.com/cdn-cgi/trace | sed -n 's/^loc=//p')" || chatgpt=""
+  claude="$(curl "${via[@]}" https://claude.ai/cdn-cgi/trace | sed -n 's/^loc=//p')" || claude=""
+  premium="$(curl "${via[@]}" -L -H 'Accept-Language: en' -b 'CONSENT=YES+cb.20220301-11-p0.en+FX+700' \
+    https://www.youtube.com/premium)" || premium=""
+  netflix="$(curl "${via[@]}" -L https://www.netflix.com/title/70143836)" || netflix=""
+  search="$(curl "${via[@]}" -I 'https://www.google.com/search?q=test')" || search=""
+  jq -nc --arg speed "$speed" --arg chatgpt "$chatgpt" --arg claude "$claude" --arg unserved "$watch_unserved" \
+    --argjson premium "$([[ -n "$premium" && "$premium" != *"Premium is not available in your country"* ]] && echo true || echo false)" \
+    --argjson netflix "$([[ "$netflix" == *'"isPlayable":true'* ]] && echo true || echo false)" \
+    --argjson search "$([[ -n "$search" && "$search" != *sorry/index* ]] && echo true || echo false)" '
+    def served: . != "" and (. as $c | $unserved | split(" ") | index($c) | not);
+    {services: {ChatGPT: ($chatgpt | served), Claude: ($claude | served), "YouTube Premium": $premium,
+      Netflix: $netflix, "поиск Google": $search},
+     mbps: ($speed | if . == "" or . == "0" then null else tonumber * 8 / 1000000 | round end)}'
 }
 
 # subscription_fact <settings>: the subscription server reached from the fixed networks.
@@ -190,6 +256,11 @@ picture_text() {
         + (if .lossy then " · потери \(.now.loss | round)%" else "" end)
         + ({partial: "не из всех сетей", mixed: "часть адресов закрыта", blocked: "заблокирован", down: "не работает"}
           [.now.atlas // ""] | if . then " · Red Atlas: \(.)" else "" end)
+        + (if .services == null then ""
+          elif .now.mbps == null then "\n   🚫 туннель с головы не возит трафик"
+          else " · \(.now.mbps) Мбит/с"
+            + ([.services | to_entries[] | select(.value | not) | .key | @html]
+              | if . == [] then "" else "\n   🌍 не работает: " + join(", ") end) end)
       end
     elif .kind == "subscription" then
       "📥 Подписка " + (if .closed == [] then "🟢" else "🔴 закрыта: \(.closed | names)" end)
@@ -206,14 +277,18 @@ picture_text() {
 }
 
 # shared_exits <clients>: every address the enabled shared inbounds hand out, with its node, what is down there as the
-# panel sees it, and the SNI domains served there.
+# panel sees it, the SNI domains served there, and how a client reaches it over VLESS REALITY TCP.
 shared_exits() {
   api GET inbounds/list | jq -c --argjson ids "$(shared_inbounds <<<"$1")" --argjson nodes "$(api GET nodes/list)" \
     "$node_trouble"' [.[] | select(.enable and (.id | IN($ids[])))
     | (.nodeId as $id | [$nodes[] | select(.id == $id)] | first) as $node
     | {address: .shareAddr, node: ($node.name // "head"), down: (if $node == null then null else $node | trouble end),
-      domains: [.streamSettings | .realitySettings.serverNames[]?, (.tlsSettings.serverName // empty)]}]
-    | group_by(.address) | map(.[0] + {domains: (map(.domains[]) | unique)})'
+      domains: [.streamSettings | .realitySettings.serverNames[]?, (.tlsSettings.serverName // empty)],
+      reality: (if .protocol == "vless" and .streamSettings.network == "tcp" and .streamSettings.security == "reality"
+        then .port as $port | .streamSettings.realitySettings | {port: $port, serverName: .serverNames[0],
+          fingerprint: .settings.fingerprint, publicKey: .settings.publicKey, shortId: .shortIds[0]}
+        else null end)}]
+    | group_by(.address) | map(.[0] + {domains: (map(.domains[]) | unique), reality: ([.[].reality | select(.)] | first)})'
 }
 
 # globalping <measurement> <jq filter> [jq args]: runs a Globalping measurement and prints the filter's reading of it

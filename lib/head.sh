@@ -12,6 +12,22 @@ shared_inbounds() {
     | [($sets[0] // [])[] | select(. as $id | all($sets[]; index($id)))]'
 }
 
+# add_member <email> <telegram id>: a client in the people's group on every shared inbound; prints its subscription ID.
+add_member() {
+  local sub_id inbounds
+  inbounds="$(api GET clients/list | shared_inbounds)" && [[ "$inbounds" != "[]" ]] || return 1
+  sub_id="$(openssl rand -hex 8)"
+  # Vision is what the VLESS TCP inbound needs; the panel keeps it off XHTTP and Hysteria2 per inbound.
+  jq -nc --arg email "$1" --arg sub_id "$sub_id" --argjson tg_id "$2" \
+    --arg group "$users_group" --argjson inbounds "$inbounds" '{
+    client: {
+      email: $email, subId: $sub_id, flow: "xtls-rprx-vision", enable: true, limitIp: 0, totalGB: 0,
+      expiryTime: 0, tgId: $tg_id, group: $group, comment: "", reset: 0
+    },
+    inboundIds: $inbounds
+  }' | api POST clients/add -H 'Content-Type: application/json' --data-binary @- >/dev/null && echo "$sub_id"
+}
+
 # join_node: attaches the node whose /etc/x-ui/install-result.env arrives on stdin (installed with HEAD_IP): its
 # inbounds hand out the node's address and come first in every subscription, and every member of the group gets
 # them. On a head with no group yet, the installer's client becomes its first member.
