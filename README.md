@@ -149,6 +149,8 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
   Timings, the online count and the head's load do not count as a change; loss does when most networks see it.
 - **Every morning at 09:00 Moscow time** the same hourly run sends the picture anyway, with a link to the hoster
   table and the panel's database as a file.
+- **Every minute** the panel's node list: a node the panel cannot reach or whose Xray stopped, and its return, are
+  told at once. The panel checks its nodes every 5 s but tells only its own bot and its web page.
 - **Every login to the panel**, passed or failed, with the address it came from, as the panel logs it.
 
 ## Hoster table

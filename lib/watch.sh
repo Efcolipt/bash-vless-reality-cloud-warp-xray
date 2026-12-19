@@ -3,17 +3,22 @@
 # and pinged from them, looked up in Red Atlas and in the panel's node list; the subscription server is reached too,
 # Red Atlas tells whether the exits' hosters are cut on mobile networks, the register is searched for the exits'
 # domains, and the panel tells whose subscription ends or is off. The admins hear when that picture changes; every
-# morning they get it anyway with the hoster table and the panel's database. Logins to the panel reach them as the
-# panel logs them.
+# morning they get it anyway with the hoster table and the panel's database. A node the panel loses or whose Xray
+# stops reaches them within a minute, and logins to the panel as the panel logs them.
 
 watch_state=/var/lib/vpn-watch/exits
+nodes_state=/var/lib/vpn-watch/nodes
+# trouble: what is wrong with a node as the panel sees it, null when nothing is.
+node_trouble='def trouble: . as $node | if $node.status != "online" then "нет связи с панелью"
+  elif $node.xrayState != "running" then "Xray: " + (($node.xrayError // "") | if . == "" then $node.xrayState else . end)
+  else null end;'
 # Fixed home networks by ASN, with the name the messages use, so an hour compares with the last one: every Russian
 # home network Globalping has probes in among the federal providers and in St Petersburg (Dom.ru's two, SkyNet,
 # Citytelecom). It has none on mobile networks, MegaFon, T2 or Yota.
 watch_networks='{"25513":"МГТС","12418":"Quantum","3216":"Билайн","8359":"МТС","12389":"Ростелеком","24955":"Уфанет","41733":"Дом.ру СПб","51570":"Дом.ру СПб-2","35807":"SkyNet","28762":"Ситителеком"}'
 watch_register=https://github.com/runetfreedom/russia-blocked-geosite/releases/latest/download/ru-blocked.txt
 
-# install_watch: the hourly check with the morning report and the login watch, then the panel's own bot goes off.
+# install_watch: the hourly check with the morning report, the node and login watches, then the panel's own bot goes off.
 install_watch() {
   require_root
   [[ -s "$invite_env" ]] || die "Install the invite bot first: the watch writes through it."
@@ -21,6 +26,8 @@ install_watch() {
   log "Hourly check, morning report and panel logins through the invite bot"
   schedule vpn-watch watch-check "Check the VPN from Russia every hour, report every morning" \
     $'OnCalendar=hourly\nPersistent=true' "$invite_env"
+  schedule vpn-nodes watch-nodes "Tell the admins when a node goes down or comes back" \
+    $'OnBootSec=1min\nOnUnitActiveSec=1min\nAccuracySec=5s' "$invite_env"
   daemon vpn-panel-logins watch-logins "Tell the admins of every login to the panel" "$invite_env"
   # tgBotChatId stays: it names the admins the invite bot writes to.
   api POST setting/all | jq -c '.tgBotEnable = false' |
@@ -47,6 +54,23 @@ watch_check() {
   ((complete)) || return 0
   install -D -m 600 /dev/null "$watch_state"
   printf '%s' "$state" >"$watch_state"
+}
+
+# watch_nodes: what is wrong with each node, told when that changes. The panel looks every 5 s but tells only its own
+# Telegram bot, which is off, and its web page's socket, which takes a login; so this asks it every minute.
+watch_nodes() {
+  local state previous="[]" text
+  load_panel
+  state="$(api GET nodes/list | jq -c "$node_trouble"' [.[] | select(.enable) | {name, trouble: trouble} | select(.trouble)]')"
+  [[ ! -s "$nodes_state" ]] || previous="$(<"$nodes_state")"
+  [[ "$state" != "$previous" ]] || return 0
+  text="$(jq -rn --argjson now "$state" --argjson was "$previous" '
+    [($now[] | select(IN($was[]) | not) | "🔴 <b>\(.name | @html)</b> · \(.trouble | @html)"),
+      ($was[] | select(.name as $name | any($now[]; .name == $name) | not) | "🟢 <b>\(.name | @html)</b> · снова на связи")]
+    | join("\n")')"
+  [[ -z "$text" ]] || tell_admins "$(api POST setting/all)" "$text" || return 0
+  install -D -m 600 /dev/null "$nodes_state"
+  printf '%s' "$state" >"$nodes_state"
 }
 
 # morning_report <settings>: the picture and the hoster table, then the panel's database as a file.
@@ -100,14 +124,15 @@ add_fact() {
 }
 
 # exit_fact <exit> <address>: the exit reached and pinged from the fixed networks, with Red Atlas's verdict on its
-# subnet. Loss counts as a change when it is the median, so most networks see it.
+# subnet. Loss counts as a change when it is the median, so most networks see it; the node's trouble is told by
+# watch_nodes, so here it only explains the line.
 exit_fact() {
   local reach ping
   reach="$(reach_from_russia "$2" 443)" && ping="$(ping_from_russia "$2" "$reach")" || return
   curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$2" |
     jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" '(.subnet // {}) as $atlas
-      | {kind: "exit", node: $exit.node, down: $exit.down, closed: $reach.closed, lossy: (($ping.loss // 0) > 0),
-        atlas: $atlas.status, hoster: $atlas.hoster_id, now: {ms: $ping.ms, loss: $ping.loss}}'
+      | {kind: "exit", node: $exit.node, closed: $reach.closed, lossy: (($ping.loss // 0) > 0), atlas: $atlas.status,
+        hoster: $atlas.hoster_id, now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down}}'
 }
 
 # subscription_fact <settings>: the subscription server reached from the fixed networks.
@@ -154,7 +179,7 @@ picture_text() {
       "❔ " + {exit: "<b>\(.node | @html)</b>", subscription: "Подписка", mobile: "Мобильные", register: "РКН",
         panel: "Панель"}[.kind] + " · не проверено"
     elif .kind == "exit" then
-      if .down then "🔴 <b>\(.node | @html)</b> · \(.down | @html)"
+      if .now.down then "🔴 <b>\(.node | @html)</b> · \(.now.down | @html)"
       else
         (if .closed == [] then "🟢" else "🔴" end) + " <b>\(.node | @html)</b>"
         + (if .closed == [] then "" else " · закрыт: \(.closed | names)" end)
@@ -180,14 +205,10 @@ picture_text() {
 # shared_exits <clients>: every address the enabled shared inbounds hand out, with its node, what is down there as the
 # panel sees it, and the SNI domains served there.
 shared_exits() {
-  api GET inbounds/list | jq -c --argjson ids "$(shared_inbounds <<<"$1")" --argjson nodes "$(api GET nodes/list)" '
-    [.[] | select(.enable and (.id | IN($ids[])))
+  api GET inbounds/list | jq -c --argjson ids "$(shared_inbounds <<<"$1")" --argjson nodes "$(api GET nodes/list)" \
+    "$node_trouble"' [.[] | select(.enable and (.id | IN($ids[])))
     | (.nodeId as $id | [$nodes[] | select(.id == $id)] | first) as $node
-    | {address: .shareAddr, node: ($node.name // "head"),
-      down: (if $node == null then null
-        elif $node.status != "online" then "нет связи с панелью"
-        elif $node.xrayState != "running" then "Xray: " + (($node.xrayError // "") | if . == "" then $node.xrayState else . end)
-        else null end),
+    | {address: .shareAddr, node: ($node.name // "head"), down: (if $node == null then null else $node | trouble end),
       domains: [.streamSettings | .realitySettings.serverNames[]?, (.tlsSettings.serverName // empty)]}]
     | group_by(.address) | map(.[0] + {domains: (map(.domains[]) | unique)})'
 }
