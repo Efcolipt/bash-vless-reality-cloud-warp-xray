@@ -30,6 +30,7 @@ send_message() {
 }
 
 # The canned answers are named apart from the locals of the functions that ask for them, which a stub would read.
+INVITE_BOT_TOKEN=token
 panel=https://head.example.com:2053/secret
 panel_settings='{"subPort":2096,"tgBotChatId":"100, 200:5"}'
 panel_clients='[
