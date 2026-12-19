@@ -24,13 +24,13 @@ sleep() { :; }
 date() { echo 12; }
 # The blocklists answer their test address; SpamCop lists de02's.
 getent() { [[ "$2" == 2.0.0.127.* || "$2" == 5.113.0.203.bl.spamcop.net ]]; }
-reply() {
-  echo "$1" >>"$work/told"
-  printf '%s' "$2" >"$work/text"
+send_message() {
+  echo "$2" >>"$work/told"
+  printf '%s' "$3" >"$work/text"
 }
-telegram() { echo "$6" >"$work/telegram"; }
 
 # The canned answers are named apart from the locals of the functions that ask for them, which a stub would read.
+INVITE_BOT_TOKEN=token
 panel=https://head.example.com:2053/secret
 panel_settings='{"subPort":2096,"tgBotChatId":"100, 200:5"}'
 panel_clients='[
@@ -166,6 +166,10 @@ panel_nodes='[{"id":7,"name":"de02","enable":true,"status":"online","xrayState":
 watch_nodes
 equal "the node back, another's Xray stopped" $'🔴 <b>de02</b> · Xray: stopped\n🟢 <b>nl02</b> · снова на связи' \
   "$(<"$work/text")"
+panel_nodes='[{"id":7,"name":"de02","enable":false,"status":"online","xrayState":"stopped","xrayError":""},
+  {"id":8,"name":"nl02","enable":true,"status":"online","xrayState":"running"}]'
+watch_nodes
+equal "a troubled node disabled is not told as back" 6 "$(wc -l <"$work/told")"
 
 # The watch's links: one VLESS TCP REALITY link lost Vision and accepts any certificate, the XHTTP and Hysteria2 ones
 # are sound.
@@ -174,8 +178,9 @@ links='vless://u@203.0.113.5:443?type=tcp&security=reality&pbk=K&sid=S&fp=firefo
 vless://u@203.0.113.9:443?type=tcp&security=reality&pbk=K&sid=S&fp=firefox&allowInsecure=1#two
 vless://u@203.0.113.5:11849?type=xhttp&security=reality&pbk=K&sid=S&fp=firefox#three
 hysteria2://p@203.0.113.5:11274?security=tls&sni=a#four'
+set_subscription_base head.example.com "$panel_settings"
 equal "the links" '{"kind":"links","problems":["203.0.113.9:443: принимает чужой сертификат","203.0.113.9:443: нет Vision"]}' \
-  "$(links_fact "$panel_settings" '[{"email":"watch","subId":"w1"}]')"
+  "$(links_fact w1)"
 
 # What services make of an exit, through the watch's client: Claude refuses Russia, YouTube Premium is not sold there,
 # Google asks a captcha; an exit without a VLESS REALITY TCP inbound is not asked.
@@ -212,20 +217,22 @@ exit_state="$work/exit"
 TELEGRAM_BOT_TOKEN=token
 TELEGRAM_CHAT_ID=1
 exit_answer='{"success":true,"delay":42}'
+: >"$work/told"
 check_exit
 equal "the exit probe" $'outbound={"tag":"exit"}\nallOutbounds=[{"tag":"exit"},{"tag":"direct"}]' "$(<"$work/probe")"
-[[ ! -e "$exit_state" && ! -e "$work/telegram" ]] ||
+[[ ! -e "$exit_state" && ! -s "$work/told" ]] ||
   equal "an exit that answers" "no state and no message" "a state or a message"
 exit_answer='{"success":false,"error":"timeout"}'
 check_exit
 equal "the exit's state" down "$(<"$exit_state")"
-[[ "$(<"$work/telegram")" == *" $(hostname -s): the exit does not answer (timeout)" ]] ||
-  equal "the exit's message" "the exit does not answer (timeout)" "$(<"$work/telegram")"
+equal "the exit's chat" 1 "$(<"$work/told")"
+[[ "$(<"$work/text")" == *" $(hostname -s): the exit does not answer (timeout)" ]] ||
+  equal "the exit's message" "the exit does not answer (timeout)" "$(<"$work/text")"
 exit_answer='{"success":true,"delay":42}'
 check_exit
 equal "the exit's state" up "$(<"$exit_state")"
-[[ "$(<"$work/telegram")" == *" $(hostname -s): the exit answers again (42 ms)" ]] ||
-  equal "the exit's message" "the exit answers again (42 ms)" "$(<"$work/telegram")"
+[[ "$(<"$work/text")" == *" $(hostname -s): the exit answers again (42 ms)" ]] ||
+  equal "the exit's message" "the exit answers again (42 ms)" "$(<"$work/text")"
 
 # share-address: every inbound on the old address, one without a remark too.
 panel_inbounds='[{"id":4,"remark":"A","shareAddr":"203.0.113.5"},{"id":5,"remark":"","shareAddr":"203.0.113.5"},

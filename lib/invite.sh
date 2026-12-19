@@ -10,7 +10,7 @@ invite_help="Этот бот выдаёт личную подписку VPN по
 invite_panel_down="Сервер сейчас не отвечает, попробуй через пару минут."
 invite_howto="Как подключить:
 1. Установи Happ, если его ещё нет.
-2. Открой ссылку выше и в блоке «Добавить в приложение» нажми «Happ» — подписка добавится сама. На компьютере скопируй ссылку и добавь её в Happ как подписку.
+2. Открой ссылку выше и в блоке «Add to an app» нажми «Happ» — подписка добавится сама. На компьютере скопируй ссылку и добавь её в Happ как подписку.
 3. В Happ выбери эту подписку и включи VPN.
 4. Старую общую подписку удали.
 
@@ -27,8 +27,7 @@ install_invite_bot() {
   [[ ! -s "$invite_env" ]] || code="$(sed -n 's/^INVITE_CODE=//p' "$invite_env")"
   [[ -n "$code" ]] || code="$(openssl rand -hex 16)"
   log "Invite bot @$bot"
-  install -m 600 /dev/null "$invite_env"
-  printf 'INVITE_BOT_TOKEN=%s\nINVITE_CODE=%s\n' "$INVITE_BOT_TOKEN" "$code" >"$invite_env"
+  store "$invite_env" "$(printf 'INVITE_BOT_TOKEN=%s\nINVITE_CODE=%s' "$INVITE_BOT_TOKEN" "$code")"
   daemon vpn-invite-bot run-invite-bot "Telegram bot that gives out personal VPN subscriptions" "$invite_env"
   echo "Invite link: https://t.me/$bot?start=$code"
 }
@@ -60,11 +59,11 @@ run_invite_bot() {
 answer_invite() {
   local chat="$1" link
   if ! link="$(invite_link "$2" "$3")"; then
-    reply "$chat" "$invite_panel_down"
+    send_message "$INVITE_BOT_TOKEN" "$chat" "$invite_panel_down"
   elif [[ -z "$link" ]]; then
-    reply "$chat" "$invite_help"
+    send_message "$INVITE_BOT_TOKEN" "$chat" "$invite_help"
   else
-    reply "$chat" "$(printf 'Твоя личная подписка:\n%s\n\n%s' "$link" "$invite_howto")" \
+    send_message "$INVITE_BOT_TOKEN" "$chat" "$(printf 'Твоя личная подписка:\n%s\n\n%s' "$link" "$invite_howto")" \
       --data-urlencode "reply_markup=$invite_button"
   fi
 }
@@ -79,12 +78,4 @@ invite_link() {
     sub_id="$(add_member "p-$(openssl rand -hex 4)" "$1")" || return
   fi
   echo "$subscription_base$sub_id"
-}
-
-# reply <chat> <text> [curl args]: answers without a link preview, which would have Telegram fetch the subscription.
-reply() {
-  local chat="$1" text="$2"
-  shift 2
-  telegram "$INVITE_BOT_TOKEN" sendMessage --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" \
-    --data-urlencode 'link_preview_options={"is_disabled":true}' "$@" >/dev/null
 }

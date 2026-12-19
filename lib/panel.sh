@@ -1,5 +1,10 @@
 # 3x-ui: install, API, Xray core, WARP, routing, inbounds, subscription, geodata, share address.
 
+# Where 3x-ui keeps its Xray binary and geodata.
+xui_bin=/usr/local/x-ui/bin
+# A new client: on, without limits or an end date.
+new_client='{"enable":true,"limitIp":0,"totalGB":0,"expiryTime":0,"comment":"","reset":0}'
+
 # install_panel <domain | ip>: installs 3x-ui (SQLite, the installer's choice below 500 clients) with a
 # Let's Encrypt certificate for the domain, or for the server's IP when no domain is given; sets panel,
 # certificate_dir and XUI_*. The installer's non-interactive PostgreSQL path starts x-ui before the DSN
@@ -42,6 +47,17 @@ api() {
     jq -c 'if .success then .obj else error(.msg) end'
 }
 
+# api_json <path>: POSTs the JSON on stdin and prints the answer's obj.
+api_json() { api POST "$1" -H 'Content-Type: application/json' --data-binary @-; }
+
+# update_settings <jq filter> [jq args]: the panel's settings changed by the filter and stored; prints them.
+update_settings() {
+  local filter="$1" settings
+  shift
+  settings="$(api POST setting/all | jq -c "$@" "$filter")" || return
+  api_json setting/update <<<"$settings" >/dev/null && echo "$settings"
+}
+
 wait_for_panel() {
   for _ in {1..30}; do
     api GET server/status >/dev/null 2>&1 && return 0
@@ -55,7 +71,7 @@ pin_xray() {
   api POST "server/installXray/$xray_version" >/dev/null
 }
 
-xray_binary() { ls /usr/local/x-ui/bin/xray-linux-*; }
+xray_binary() { ls "$xui_bin"/xray-linux-*; }
 
 # Registers a WARP device through the panel and writes the routing, DNS and policy template with it.
 configure_xray() {
@@ -100,11 +116,11 @@ configure_xray() {
 # those files carry the ru-blocked category: Xray refuses to start on a missing one. Blocked sites and Telegram never
 # go through WARP or a Russian bridge, which Russia cuts.
 russia_rules() {
-  local own="$1" away="$2" geodata=/usr/local/x-ui/bin site="" ip="" ads=""
+  local own="$1" away="$2" site="" ip="" ads=""
   # The files keep category names upper-case; Xray matches them in any case.
-  grep -aqis -- ru-blocked "$geodata/geosite_RU.dat" && site="ext:geosite_RU.dat:ru-blocked"
-  grep -aqis -- ru-blocked "$geodata/geoip_RU.dat" && ip="ext:geoip_RU.dat:ru-blocked"
-  grep -aqis -- category-ads-all "$geodata/geosite_RU.dat" && ads="ext:geosite_RU.dat:category-ads-all"
+  grep -aqis -- ru-blocked "$xui_bin/geosite_RU.dat" && site="ext:geosite_RU.dat:ru-blocked"
+  grep -aqis -- ru-blocked "$xui_bin/geoip_RU.dat" && ip="ext:geoip_RU.dat:ru-blocked"
+  grep -aqis -- category-ads-all "$xui_bin/geosite_RU.dat" && ads="ext:geosite_RU.dat:category-ads-all"
   jq -nc --arg own "$own" --arg away "$away" --arg site "$site" --arg ip "$ip" --arg ads "$ads" '[
     (if $ads != "" then { type: "field", domain: [$ads], outboundTag: "blocked" } else empty end),
     { type: "field", ip: ([$ip | select(. != "")] + ["geoip:telegram"]), outboundTag: $away },
@@ -177,10 +193,8 @@ add_inbounds() {
 
   inbound_client() {
     jq -nc --arg email "$installer_client" --arg flow "$1" --arg id "$uuid" --arg auth "$hysteria_auth" \
-      --arg sub_id "$sub_id" '{
-      email: $email, id: $id, auth: $auth, flow: $flow, subId: $sub_id,
-      enable: true, limitIp: 0, totalGB: 0, expiryTime: 0, tgId: 0, comment: "", reset: 0
-    }'
+      --arg sub_id "$sub_id" --argjson client "$new_client" \
+      '$client + {email: $email, id: $id, auth: $auth, flow: $flow, subId: $sub_id, tgId: 0}'
   }
 
   # Self-steal: the handshake comes from our own decoy site, so the SNI is our domain and resolves here.
@@ -209,7 +223,7 @@ add_inbounds() {
       shareAddrStrategy: "custom",
       shareAddr: $server_ip,
       sniffing: { enabled: true, destOverride: ["http", "tls", "quic"], routeOnly: true }
-    }' | api POST inbounds/add -H 'Content-Type: application/json' --data @- >/dev/null
+    }' | api_json inbounds/add >/dev/null
   }
 
   jq -nc --argjson client "$(inbound_client xtls-rprx-vision)" --argjson reality "$(reality_settings)" --argjson port "$reality_port" '{
@@ -309,7 +323,7 @@ configure_subscription() {
   install -d /etc/x-ui/sub-theme
   install -m 644 "$root/config/sub-theme/index.html" /etc/x-ui/sub-theme/index.html
   # A segment that holds only the unlimited marker drops out, so unlimited clients see just the profile name.
-  settings="$(api POST setting/all | jq -c --arg certificate_dir "$certificate_dir" --arg routing "$routing" '. + {
+  settings="$(update_settings '. + {
     subCertFile: ($certificate_dir + "/fullchain.pem"),
     subKeyFile: ($certificate_dir + "/privkey.pem"),
     subThemeDir: "/etc/x-ui/sub-theme/",
@@ -334,8 +348,7 @@ configure_subscription() {
     subClashEnableRouting: true,
     subClashRules: ($routing + "/MIHOMO/default.yaml"),
     subClashRemoteDNS: true
-  }')"
-  api POST setting/update -H 'Content-Type: application/json' --data "$settings" >/dev/null
+  }' --arg certificate_dir "$certificate_dir" --arg routing "$routing")"
   set_subscription_base "$1" "$settings"
 }
 
@@ -362,7 +375,7 @@ share_address() {
     jq -r --arg old "$old" --arg new "$new" \
       '.[] | select(.shareAddr == $old) | .shareAddr = $new | "\(.id)\t\(.)\t\(.remark)"' |
     while IFS=$'\t' read -r id inbound remark; do
-      api POST "inbounds/update/$id" -H 'Content-Type: application/json' --data-binary @- <<<"$inbound" >/dev/null
+      api_json "inbounds/update/$id" <<<"$inbound" >/dev/null
       echo "inbound $id ($remark): $old -> $new"
     done
 }

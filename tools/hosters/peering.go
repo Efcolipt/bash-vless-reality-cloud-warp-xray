@@ -10,32 +10,19 @@ import (
 type Exchanges map[int][]int
 
 func exchanges(ctx context.Context) (Exchanges, error) {
-	var nets struct {
-		Data []struct {
-			ID  int `json:"id"`
-			ASN int `json:"asn"`
-		} `json:"data"`
-	}
-	if err := get(ctx, "https://www.peeringdb.com/api/net?fields=id,asn", &nets); err != nil {
-		return nil, err
-	}
 	var ports struct {
 		Data []struct {
-			Net int `json:"net_id"`
+			ASN int `json:"asn"`
 			IX  int `json:"ix_id"`
 		} `json:"data"`
 	}
-	if err := get(ctx, "https://www.peeringdb.com/api/netixlan?fields=net_id,ix_id", &ports); err != nil {
+	if err := get(ctx, "https://www.peeringdb.com/api/netixlan?fields=asn,ix_id", &ports); err != nil {
 		return nil, err
-	}
-	asn := make(map[int]int, len(nets.Data))
-	for _, n := range nets.Data {
-		asn[n.ID] = n.ASN
 	}
 	e := Exchanges{}
 	for _, p := range ports.Data {
-		if a := asn[p.Net]; a > 0 && !slices.Contains(e[a], p.IX) {
-			e[a] = append(e[a], p.IX)
+		if !slices.Contains(e[p.ASN], p.IX) {
+			e[p.ASN] = append(e[p.ASN], p.IX)
 		}
 	}
 	return e, nil

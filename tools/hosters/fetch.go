@@ -22,6 +22,14 @@ type tooMany struct {
 
 func (e tooMany) Error() string { return e.url + ": 429 Too Many Requests" }
 
+// refused is any other 4xx: the same request gets the same answer, so it is not tried again.
+type refused struct {
+	url    string
+	status string
+}
+
+func (e refused) Error() string { return e.url + ": " + e.status }
+
 // request is one call to a public API; pace, when set, holds each attempt to the API's rate, and token, when set, goes
 // as a bearer token.
 type request struct {
@@ -33,7 +41,7 @@ type request struct {
 }
 
 // do decodes the answer into v, trying three times: the sources are public services that stall now and then, and a
-// 429 is waited out for as long as the server asks.
+// 429 is waited out for as long as the server asks. A refusal is final.
 func (r request) do(ctx context.Context, v any) error {
 	var err error
 	for attempt := range 3 {
@@ -54,8 +62,8 @@ func (r request) do(ctx context.Context, v any) error {
 				return err
 			}
 		}
-		if err = r.once(ctx, v); err == nil {
-			return nil
+		if err = r.once(ctx, v); err == nil || errors.As(err, new(refused)) {
+			return err
 		}
 	}
 	return err
@@ -70,11 +78,7 @@ func (r request) once(ctx context.Context, v any) error {
 		}
 		body = bytes.NewReader(data)
 	}
-	method := r.method
-	if method == "" {
-		method = http.MethodGet
-	}
-	req, err := http.NewRequestWithContext(ctx, method, r.url, body)
+	req, err := http.NewRequestWithContext(ctx, r.method, r.url, body)
 	if err != nil {
 		return err
 	}
@@ -93,6 +97,8 @@ func (r request) once(ctx context.Context, v any) error {
 	case resp.StatusCode == http.StatusTooManyRequests:
 		seconds, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
 		return tooMany{url: r.url, wait: time.Duration(seconds) * time.Second}
+	case resp.StatusCode >= 400 && resp.StatusCode < 500:
+		return refused{url: r.url, status: resp.Status}
 	case resp.StatusCode >= 300:
 		return fmt.Errorf("%s: %s", r.url, resp.Status)
 	}

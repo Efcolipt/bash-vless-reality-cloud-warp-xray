@@ -18,6 +18,7 @@ node_trouble='def trouble: . as $node | if $node.status != "online" then "нет
 # Citytelecom). It has none on mobile networks, MegaFon, T2 or Yota.
 watch_networks='{"25513":"МГТС","12418":"Quantum","3216":"Билайн","8359":"МТС","12389":"Ростелеком","24955":"Уфанет","41733":"Дом.ру СПб","51570":"Дом.ру СПб-2","35807":"SkyNet","28762":"Ситителеком"}'
 watch_register=https://github.com/runetfreedom/russia-blocked-geosite/releases/latest/download/ru-blocked.txt
+atlas_api=https://atlas.redline.ac/api/v1
 # The client the watch reaches the exits as, and how it introduces itself to the services it asks about them.
 watch_client=watch
 watch_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -43,8 +44,7 @@ install_watch() {
   # The watch reaches each exit as a client of its own, in the people's group so every new node serves it too.
   api GET "clients/get/$watch_client" >/dev/null 2>&1 || add_member "$watch_client" 0 >/dev/null
   # tgBotChatId stays: it names the admins the invite bot writes to.
-  api POST setting/all | jq -c '.tgBotEnable = false' |
-    api POST setting/update -H 'Content-Type: application/json' --data-binary @- >/dev/null
+  update_settings '.tgBotEnable = false' >/dev/null
   api POST setting/restartPanel >/dev/null
 }
 
@@ -65,25 +65,25 @@ watch_check() {
     tell_admins "$settings" "🔔 <b>VPN изменился</b>"$'\n'"$(picture_text)" || return 0
   fi
   ((complete)) || return 0
-  install -D -m 600 /dev/null "$watch_state"
-  printf '%s' "$state" >"$watch_state"
+  store "$watch_state" "$state"
 }
 
 # watch_nodes: what is wrong with each node, told when that changes. The panel looks every 5 s but tells only its own
-# Telegram bot, which is off, and its web page's socket, which takes a login; so this asks it every minute.
+# Telegram bot, which is off, and its web page's socket, which takes a login; so this asks it every minute. The state
+# holds every enabled node with its trouble or null, so a node that is disabled or dropped is not told as back.
 watch_nodes() {
   local state previous="[]" text
   load_panel
-  state="$(api GET nodes/list | jq -c "$node_trouble"' [.[] | select(.enable) | {name, trouble: trouble} | select(.trouble)]')"
+  state="$(api GET nodes/list | jq -c "$node_trouble"' [.[] | select(.enable) | {name, trouble: trouble}]')"
   [[ ! -s "$nodes_state" ]] || previous="$(<"$nodes_state")"
   [[ "$state" != "$previous" ]] || return 0
   text="$(jq -rn --argjson now "$state" --argjson was "$previous" '
-    [($now[] | select(IN($was[]) | not) | "🔴 <b>\(.name | @html)</b> · \(.trouble | @html)"),
-      ($was[] | select(.name as $name | any($now[]; .name == $name) | not) | "🟢 <b>\(.name | @html)</b> · снова на связи")]
+    [($now[] | select(.trouble and (IN($was[]) | not)) | "🔴 <b>\(.name | @html)</b> · \(.trouble | @html)"),
+      ($now[] | select(.trouble == null) | .name as $name | select(any($was[]; .name == $name and .trouble != null))
+        | "🟢 <b>\(.name | @html)</b> · снова на связи")]
     | join("\n")')"
   [[ -z "$text" ]] || tell_admins "$(api POST setting/all)" "$text" || return 0
-  install -D -m 600 /dev/null "$nodes_state"
-  printf '%s' "$state" >"$nodes_state"
+  store "$nodes_state" "$state"
 }
 
 # morning_report <settings>: the picture and the hoster table, then the panel's database as a file.
@@ -107,19 +107,22 @@ morning_report() {
 # going wrong (timings, the online count, the head's load) under "now"; fails when a source did not answer, whose fact
 # then says so.
 picture() {
-  local clients exits unchecked exit address uuid failed=0
+  local clients exits unchecked exit address uuid="" sub_id="" failed=0
   if ! clients="$(api GET clients/list)" || ! exits="$(shared_exits "$clients")"; then
     picture_facts='[{"kind":"panel","failed":true}]'
     return 1
   fi
   picture_facts=""
-  uuid="$(jq -r --arg email "$watch_client" '.[] | select(.email == $email) | .uuid' <<<"$clients")"
+  set_subscription_base "$(panel_host)" "$1"
+  # The watch's own client: its UUID reaches the exits, its subscription's links are checked.
+  read -r uuid sub_id < <(jq -r --arg email "$watch_client" '.[] | select(.email == $email) | "\(.uuid) \(.subId)"' \
+    <<<"$clients") || :
   # One row per exit: its failed fact, the exit and its address, which every check of the exit starts from.
   while IFS=$'\t' read -r unchecked exit address; do
     add_fact "$unchecked" exit_fact "$exit" "$address" "$uuid"
   done < <(jq -r '.[] | "\({kind: "exit", node, failed: true})\t\(.)\t\(.address)"' <<<"$exits")
-  add_fact '{"kind":"subscription","failed":true}' subscription_fact "$1"
-  [[ -z "$uuid" ]] || add_fact '{"kind":"links","failed":true}' links_fact "$1" "$clients"
+  add_fact '{"kind":"subscription","failed":true}' subscription_fact
+  [[ -z "$sub_id" ]] || add_fact '{"kind":"links","failed":true}' links_fact "$sub_id"
   add_fact '{"kind":"mobile","failed":true}' mobile_fact "[$picture_facts]"
   add_fact '{"kind":"register","failed":true}' register_fact "$exits"
   add_fact '{"kind":"panel","failed":true}' panel_fact "$clients"
@@ -138,18 +141,18 @@ add_fact() {
   picture_facts+="${picture_facts:+,}$fact"
 }
 
-# exit_fact <exit> <address>: the exit reached and pinged from the fixed networks, with Red Atlas's verdict on its
+# exit_fact <exit> <address> [client uuid]: the exit reached and pinged from the fixed networks, with Red Atlas's verdict on its
 # subnet, and what services make of it through the watch's client; the services count as a change. Loss counts as a
 # change when it is the median, so most networks see it; the node's trouble is told by watch_nodes and Red Atlas's
 # verdict by watch_atlas, so here they only explain the line.
 exit_fact() {
-  local reach ping services='{}' dnsbl
+  local reach ping services='{}' dnsbl atlas
   reach="$(reach_from_russia "$2" 443)" && ping="$(ping_from_russia "$2" "$reach")" || return
   [[ -z "$3" ]] || services="$(exit_services "$1" "$3")"
   dnsbl="$(dnsbl_of "$2")"
-  curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$2" |
-    jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" --argjson services "$services" \
-      --argjson dnsbl "$dnsbl" '(.subnet // {}) as $atlas
+  atlas="$(atlas_subnet "$2")" || return
+  jq -nc --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" --argjson services "$services" \
+      --argjson dnsbl "$dnsbl" --argjson atlas "$atlas" '($atlas // {}) as $atlas
       | {kind: "exit", node: $exit.node, closed: $reach.closed, lossy: (($ping.loss // 0) > 0), hoster: $atlas.hoster_id,
         services: $services.services, dnsbl: $dnsbl, foreign_sni: $exit.foreign,
         now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down, atlas: $atlas.status, mbps: $services.mbps}}'
@@ -167,14 +170,11 @@ dnsbl_of() {
   jq -nc '$ARGS.positional' --args "${listed[@]}"
 }
 
-# links_fact <settings> <clients>: the links the watch's own subscription hands out, checked as a careful client
-# would: VLESS REALITY carries a public key, a short ID and a fingerprint, over TCP it carries Vision, and no link
-# accepts a certificate it cannot verify.
+# links_fact <subscription ID>: the links the watch's own subscription hands out, checked as a careful client would:
+# VLESS REALITY carries a public key, a short ID and a fingerprint, over TCP it carries Vision, and no link accepts a
+# certificate it cannot verify.
 links_fact() {
-  local sub_id
-  sub_id="$(jq -r --arg email "$watch_client" '.[] | select(.email == $email) | .subId' <<<"$2")"
-  set_subscription_base "$(panel_host)" "$1"
-  curl -fsSk -m 30 "$subscription_base$sub_id" | base64 -d | jq -Rsc '
+  curl -fsSk -m 30 "$subscription_base$1" | base64 -d | jq -Rsc '
     [split("\n")[] | capture("^(?<scheme>[a-z0-9]+)://[^@]*@(?<host>[^?#]+)(\\?(?<query>[^#]*))?")
       | .params = ((.query // "") | split("&") | map(split("=") | {key: .[0], value: (.[1] // "")}) | from_entries)]
     | {kind: "links", problems: [.[] | . as $link | $link.params as $p
@@ -218,8 +218,8 @@ exit_services() {
 }
 
 # services_through <port>: through the SOCKS proxy on the port, whether ChatGPT and Claude serve its country, YouTube
-# Premium is sold there and Google searches without a captcha (HosterGuide's bench.sh checks; its Netflix one no
-# longer finds isPlayable in a guest's page), and the Mbit/s of a 1 MB download, which proves the tunnel carries bulk.
+# Premium is sold there and Google searches without a captcha (HosterGuide's bench.sh checks), and the Mbit/s of a
+# 1 MB download, which proves the tunnel carries bulk.
 services_through() {
   local via=(-x "socks5h://127.0.0.1:$1" -A "$watch_agent" -sS --max-time 15) speed chatgpt claude premium search
   speed="$(curl "${via[@]}" -o /dev/null -w '%{speed_download}' 'https://speed.cloudflare.com/__down?bytes=1048576')" ||
@@ -238,15 +238,15 @@ services_through() {
      mbps: ($speed | if . == "" or . == "0" then null else tonumber * 8 / 1000000 | round end)}'
 }
 
-# subscription_fact <settings>: the subscription server reached from the fixed networks.
+# subscription_fact: the subscription server reached from the fixed networks.
 subscription_fact() {
-  reach_from_russia "$(panel_host)" "$(jq -r .subPort <<<"$1")" | jq -c '{kind: "subscription", closed}'
+  reach_from_russia "$(panel_host)" "$subscription_port" | jq -c '{kind: "subscription", closed}'
 }
 
 # mobile_fact <facts so far>: Red Atlas's 16 KB cut test of the exits' hosters from mobile networks, which Globalping
 # has no probes on; the operators it cut on, or null.
 mobile_fact() {
-  curl -fsS -m 60 https://atlas.redline.ac/api/v1/hosters | jq -c --argjson facts "$1" '
+  curl -fsS -m 60 "$atlas_api/hosters" | jq -c --argjson facts "$1" '
     ($facts | map(.hoster // empty) | unique) as $ids
     | {kind: "mobile", hosters: [.hosters[] | select(.id | IN($ids[]))
       | {name, cut: (if .cut.has_cut then [.cut.nets[]? | select(.cut > 0) | .operator] | unique else null end)}]}'
@@ -370,26 +370,31 @@ ping_from_russia() {
 }
 
 # watch_atlas: Red Atlas's confirmed status changes of the exits' subnets as they happen, from its event stream for each
-# exit's hoster; one stream ending ends the service, and systemd starts them all again.
+# exit's hoster; one stream ending, or Red Atlas not answering, ends the service, and systemd starts it again.
 watch_atlas() {
-  local subnets hoster
+  local subnets hosters hoster
   load_panel
   subnets="$(shared_exits "$(api GET clients/list)" | jq -r '.[] | "\(.address)\t\(.node)"' |
     while IFS=$'\t' read -r address node; do
-      curl -fsS -m 30 "https://atlas.redline.ac/api/v1/ip/$address" |
-        jq -c --arg node "$node" '.subnet // empty | {net, hoster: .hoster_id, node: $node}'
+      atlas_subnet "$address" | jq -c --arg node "$node" '. // empty | {net, hoster: .hoster_id, node: $node}' || exit
     done | jq -sc .)"
-  for hoster in $(jq -r 'map(.hoster) | unique[]' <<<"$subnets"); do
+  hosters="$(jq -r 'map(.hoster) | unique[]' <<<"$subnets")"
+  # No exit's subnet in Red Atlas: nothing to follow until join-node or drop-node restarts the service.
+  [[ -n "$hosters" ]] || exec sleep infinity
+  for hoster in $hosters; do
     stream_atlas "$hoster" "$subnets" &
   done
   wait -n
 }
 
+# atlas_subnet <address>: Red Atlas's record of the address's /24, with its status and hoster; null where it has none.
+atlas_subnet() { curl -fsS -m 30 "$atlas_api/ip/$1" | jq -c .subnet; }
+
 # stream_atlas <hoster> <subnets>: tells the admins of every change event for one of the subnets in the hoster's stream;
 # only a change's data is read, the summaries and fresh checks between them are not.
 stream_atlas() {
   local line event="" text
-  curl -fsSN "https://atlas.redline.ac/api/v1/stream?hoster=$1" | while read -r line; do
+  curl -fsSN "$atlas_api/stream?hoster=$1" | while read -r line; do
     case "$line" in
       "event: "*) event="${line#event: }" ;;
       "data: "*)
@@ -428,7 +433,7 @@ admins() { jq -r '.tgBotChatId // "" | split(",")[] | split(":")[0] | gsub(" "; 
 tell_admins() {
   local admin sent=1
   for admin in $(admins "$1"); do
-    reply "$admin" "$2" --data-urlencode parse_mode=HTML && sent=0
+    send_message "$INVITE_BOT_TOKEN" "$admin" "$2" --data-urlencode parse_mode=HTML && sent=0
   done
   return "$sent"
 }

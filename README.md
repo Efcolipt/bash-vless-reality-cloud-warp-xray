@@ -141,7 +141,7 @@ the QR code and one-tap import.
    `https://t.me/<bot>?start=<code>`, to share with your people.
 
 A new client gets a random name (`p-1a2b3c4d`), the group `users` with every shared inbound, and the person's
-Telegram ID, so writing to the bot again (**Моя подписка**) returns the same subscription. Someone the panel does not
+Telegram ID, so writing to the bot again (the **Моя подписка**, "My subscription", button) returns the same subscription. Someone the panel does not
 know gets nothing without the code. Running the command again keeps the code. A leaked link needs a new code: delete
 `/etc/vpn-invite-bot.env` and run the command again. The old link stops giving out subscriptions, the given ones keep
 working, and a stranger's client is disabled in the panel like any other.
@@ -273,4 +273,4 @@ Cloudflare addresses after about 16 KB.
 | `config/xray-template.json` | Routing, DNS, policy and outbounds; the WARP outbound is added at install. |
 | `config/sysctl.conf` | Kernel network settings. |
 | `config/caddy/Caddyfile`, `config/decoy/index.html` | Decoy site on 127.0.0.1. |
-| `config/sub-theme/index.html` | Subscription page: status, usage, one-tap import into Happ, v2rayNG, Hiddify and Clash, the link with a copy button; Russian or English by the browser. Title, announcement and support link come from the panel settings. |
+| `config/sub-theme/index.html` | Subscription page: status, usage, one-tap import into Happ, v2rayNG, Hiddify and Clash, the link with a copy button. Title, announcement and support link come from the panel settings. |

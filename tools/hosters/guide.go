@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
@@ -149,38 +150,31 @@ func score100(v *float64) string {
 
 // hourlyCell, ipChangeCell, kycCell and vpnCell are Red Atlas's answer, or else HosterGuide's, or else the one read
 // on the hoster's site.
-func (r Row) hourlyCell() string {
-	if a := answer(r.Hourly); a != "" {
-		return a
+func (r Row) hourlyCell() string   { return cmp.Or(answer(r.Hourly), r.Guide.hourly(), r.Facts.hourly()) }
+func (r Row) ipChangeCell() string { return cmp.Or(answer(r.IPChange), r.Guide.ipChange(), r.Facts.ipChange()) }
+func (r Row) kycCell() string      { return cmp.Or(answer(r.KYC), r.Facts.kyc()) }
+func (r Row) vpnCell() string      { return cmp.Or(r.Guide.vpn(), r.Facts.vpn()) }
+
+// hourly, ipChange and vpn are HosterGuide's answer, empty where it has none.
+func (g *Guide) hourly() string {
+	if g == nil {
+		return ""
 	}
-	if r.Guide != nil && r.Guide.Hourly != nil {
-		return yesNo(r.Guide.Hourly)
-	}
-	return r.Facts.siteHourly()
+	return yesNo(g.Hourly)
 }
 
-func (r Row) ipChangeCell() string {
-	if a := answer(r.IPChange); a != "" {
-		return a
+func (g *Guide) ipChange() string {
+	if g == nil {
+		return ""
 	}
-	if r.Guide != nil && r.Guide.IPChange != "" {
-		return cell(r.Guide.IPChange)
-	}
-	return r.Facts.siteIPChange()
+	return cell(g.IPChange)
 }
 
-func (r Row) kycCell() string {
-	if a := answer(r.KYC); a != "" {
-		return a
+func (g *Guide) vpn() string {
+	if g == nil {
+		return ""
 	}
-	return r.Facts.siteKYC()
-}
-
-func (r Row) vpnCell() string {
-	if r.Guide != nil && r.Guide.VPNReady != nil {
-		return yesNo(r.Guide.VPNReady)
-	}
-	return r.Facts.siteVPN()
+	return yesNo(g.VPNReady)
 }
 
 func (r Row) trafficCell() string { return strings.ReplaceAll(r.trafficPolicy(), "_", " ") }
@@ -268,9 +262,9 @@ func (r Row) price() *float64 {
 func (r Row) priceCell() string {
 	var parts []string
 	if r.Price != nil && r.Price.Amount > 0 {
-		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", r.Price.Amount, r.Price.Currency, r.Price.Plan)))
+		parts = append(parts, r.Price.String())
 	} else if r.Facts != nil && r.Facts.Price != nil {
-		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", r.Facts.Price.Amount, r.Facts.Price.Currency, r.Facts.Price.Plan)))
+		parts = append(parts, r.Facts.Price.String())
 	}
 	if rub := r.price(); rub != nil {
 		parts = append(parts, fmt.Sprintf("%.0f ₽", *rub))

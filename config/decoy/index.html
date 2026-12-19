@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Вход в Confluence</title>
+    <title>Login to Confluence</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -88,7 +88,7 @@
         .help-links a:hover {
             text-decoration: underline;
         }
-         /* Стили для модального окна */
+         /* Modal window styles */
         .modal {
             display: none;
             position: fixed;
@@ -135,76 +135,26 @@
     <div class="logo">
         <img src="https://cdn.icon-icons.com/icons2/2429/PNG/512/confluence_logo_icon_147305.png" alt="Confluence">
     </div>
-    <h2 id="login-title">Войти в Confluence</h2>
+    <h2 id="login-title">Login to Confluence</h2>
     <form id="login-form">
-        <input type="text" id="username" name="username" placeholder="Адрес электронной почты">
-        <input type="password" id="password" name="password" placeholder="Введите пароль">
-        <button type="submit" id="login-button">Войти</button>
+        <input type="text" id="username" name="username" placeholder="Email address">
+        <input type="password" id="password" name="password" placeholder="Enter password">
+        <button type="submit" id="login-button">Login</button>
     </form>
-    <div id="error-message" class="error-message">Неправильное имя пользователя или пароль.</div>
+    <div id="error-message" class="error-message">Incorrect username or password.</div>
     <div class="help-links">
-        <a href="#" id="forgot-link">Не удается войти?</a> • <a href="#" id="create-link">Создать аккаунт</a>
+        <a href="#" id="forgot-link" data-modal-text="To recover access, please contact your administrator.">Can't log in?</a> • <a href="#" id="create-link" data-modal-text="To create an account, please contact your administrator.">Create an account</a>
     </div>
 </div>
 
 <div id="myModal" class="modal">
     <div class="modal-content">
         <span class="close">&times;</span>
-        <p id="modal-text">Для создания аккаунта обратитесь к администратору.</p>
+        <p id="modal-text"></p>
     </div>
 </div>
 
 <script>
-    function setLanguage(lang) {
-        const elements = {
-            'ru': {
-                loginTitle: 'Войти в Confluence',
-                usernamePlaceholder: 'Адрес электронной почты',
-                passwordPlaceholder: 'Введите пароль',
-                loginButton: 'Войти',
-                forgotLink: 'Не удается войти?',
-                createLink: 'Создать аккаунт',
-                createAccountText: 'Для создания аккаунта обратитесь к администратору.',
-                forgotPasswordText: 'Для восстановления доступа обратитесь к администратору.',
-                errorMessage: 'Неправильное имя пользователя или пароль.'
-            },
-            'en': {
-                loginTitle: 'Login to Confluence',
-                usernamePlaceholder: 'Email address',
-                passwordPlaceholder: 'Enter password',
-                loginButton: 'Login',
-                forgotLink: 'Can\'t log in?',
-                createLink: 'Create an account',
-                createAccountText: 'To create an account, please contact your administrator.',
-                forgotPasswordText: 'To recover access, please contact your administrator.',
-                errorMessage: 'Incorrect username or password.'
-            }
-        };
-
-        document.getElementById('login-title').innerText = elements[lang].loginTitle;
-        document.getElementById('username').placeholder = elements[lang].usernamePlaceholder;
-        document.getElementById('password').placeholder = elements[lang].passwordPlaceholder;
-        document.getElementById('login-button').innerText = elements[lang].loginButton;
-        document.getElementById('forgot-link').innerText = elements[lang].forgotLink;
-        document.getElementById('create-link').innerText = elements[lang].createLink;
-
-        // Устанавливаем тексты для модальных окон и сообщений об ошибках
-        document.getElementById('create-link').dataset.modalText = elements[lang].createAccountText;
-        document.getElementById('forgot-link').dataset.modalText = elements[lang].forgotPasswordText;
-        document.getElementById('error-message').innerText = elements[lang].errorMessage;
-    }
-
-    function detectLanguage() {
-        const userLang = navigator.language || navigator.userLanguage;
-        if (userLang.startsWith('ru')) {
-            setLanguage('ru');
-        } else {
-            setLanguage('en');
-        }
-    }
-
-    document.addEventListener('DOMContentLoaded', detectLanguage);
-
     var modal = document.getElementById("myModal");
 
     var span = document.getElementsByClassName("close")[0];
