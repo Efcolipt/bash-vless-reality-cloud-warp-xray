@@ -1,8 +1,9 @@
 // Command hosters writes the table of hosters in the Netherlands and Germany for a VPN exit reached from Russia.
-// Red Atlas measures which of a hoster's subnets open from Russian networks, whether a connection is cut after 16 KB,
-// the price and the payment; RIPEstat tells which subnets are in the countries and who carries them, the RIPE database
-// where they are registered; Globalping pings an open one from St Petersburg home networks. The hosters fit for an exit
-// are ranked by their average place over these checks, the rest listed with why not. Writes hosters.md and
+// Red Atlas measures which of a hoster's subnets open from Russian networks and whether a connection is cut after
+// 16 KB; RIPEstat tells which subnets are in the countries and who carries them, the RIPE database where they are
+// registered, Globalping the ping from St Petersburg home networks, PeeringDB the exchanges, Russia's register,
+// Spamhaus DROP and FireHOL the blocks and abuse, HosterGuide and the hosters' own pages (facts.json) the terms. The
+// hosters fit for an exit get a weighted score out of 100, the rest are listed with why not. Writes hosters.md and
 // hosters.json into the given folder.
 //
 //	go run ./tools/hosters <folder>
@@ -35,7 +36,8 @@ const (
 // every Russian network, Blocked how many the Russian register holds and Both how many are both, Dropped whether
 // Spamhaus lists any, Abused how many hold an address FireHOL saw abusing in 30 days, IXes the exchanges their networks
 // have ports at, RPKI the verdict on the route of the first open one, Card what Red Atlas's card adds, Guide its
-// HosterGuide entry. A nil field is a source that did not answer this run.
+// HosterGuide entry, Facts what its own pages say where they were read. Any other nil field is a source that did not
+// answer this run.
 type Row struct {
 	Hoster
 	Score      float64       `json:"score,omitempty"`
