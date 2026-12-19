@@ -24,29 +24,28 @@ type Ping struct {
 // pingAll pings an open subnet of every hoster: the first measurement picks the probes and the rest reuse them by its
 // ID, so every hoster is timed from the same networks.
 func pingAll(ctx context.Context, rows []Row) {
-	var todo []int
-	for i, r := range rows {
-		if len(r.open) > 0 {
-			todo = append(todo, i)
-		}
-	}
-	if len(todo) == 0 {
+	first := slices.IndexFunc(rows, func(r Row) bool { return len(r.open) > 0 })
+	if first < 0 {
 		return
 	}
 	var probes any = stPetersburgHomes
-	measure := func(i int) string {
-		p, id, err := pingSubnet(ctx, rows[i].open[0], probes)
+	measure := func(r *Row) string {
+		p, id, err := pingSubnet(ctx, r.open[0], probes)
 		if err != nil {
-			log.Printf("%s: %v", rows[i].Name, err)
+			log.Printf("%s: %v", r.Name, err)
 		}
-		rows[i].Ping = p
+		r.Ping = p
 		return id
 	}
-	if id := measure(todo[0]); id != "" {
+	if id := measure(&rows[first]); id != "" {
 		probes = id
 	}
-	rest := todo[1:]
-	each(len(rest), 4, func(k int) { measure(rest[k]) })
+	rest := rows[first+1:]
+	each(len(rest), 4, func(i int) {
+		if len(rest[i].open) > 0 {
+			measure(&rest[i])
+		}
+	})
 }
 
 // ms and loss are nil where no probe answered.

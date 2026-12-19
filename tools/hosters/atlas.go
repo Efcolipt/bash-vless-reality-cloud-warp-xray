@@ -46,6 +46,13 @@ type Hoster struct {
 	} `json:"cut"`
 }
 
+// candidate is a hoster abroad in one of the countries with no 16 KB cut on any network Red Atlas tried.
+func (h Hoster) candidate() bool {
+	return h.Abroad && !h.Cut.HasCut && slices.ContainsFunc(h.Countries, func(c string) bool {
+		return slices.Contains(countries, c)
+	})
+}
+
 func atlasHosters(ctx context.Context) ([]Hoster, error) {
 	var body struct {
 		Hosters []Hoster `json:"hosters"`

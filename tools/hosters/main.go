@@ -21,6 +21,9 @@ import (
 
 var countries = []string{"NL", "DE"}
 
+// minMeasured is how many of a hoster's subnets in the countries need a verdict from Red Atlas to judge the hoster.
+const minMeasured = 5
+
 // Row is Red Atlas's hoster with what was measured on its subnets in the countries: Measured is how many Red Atlas has
 // a verdict on and Open how many of them open from Russia. A nil field is a source that did not answer this run.
 type Row struct {
@@ -56,19 +59,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Abroad in one of the countries and no 16 KB cut on any network Red Atlas tried.
-	var picked []Hoster
-	for _, h := range all {
-		if h.Abroad && !h.Cut.HasCut && slices.ContainsFunc(h.Countries, func(c string) bool {
-			return slices.Contains(countries, c)
-		}) {
-			picked = append(picked, h)
-		}
-	}
+	picked := slices.DeleteFunc(all, func(h Hoster) bool { return !h.candidate() })
 	rows := make([]Row, len(picked))
 	each(len(picked), 8, func(i int) { rows[i] = describe(ctx, picked[i]) })
-	// Enough subnets in the countries to judge.
-	rows = slices.DeleteFunc(rows, func(r Row) bool { return r.Measured < 5 })
+	rows = slices.DeleteFunc(rows, func(r Row) bool { return r.Measured < minMeasured })
 	pingAll(ctx, rows)
 	rank(rows)
 	movers, err := atlasMovers(ctx)
@@ -81,12 +75,16 @@ func main() {
 }
 
 // describe measures the hoster on its subnets in the countries: how many open from Russia, who carries them, and
-// where three open ones are registered. A source down leaves the row unmeasured, and the table drops it.
+// where three open ones are registered. A source down leaves the row unmeasured, and the table drops it. It drops a
+// hoster with too few subnets too, so nothing more is asked about one once that is known.
 func describe(ctx context.Context, h Hoster) Row {
 	row := Row{Hoster: h, Page: "https://atlas.redline.ac" + h.URL}
 	subnets, err := atlasSubnets(ctx, h.ID)
 	if err != nil {
 		log.Printf("%s: %v", h.Name, err)
+		return row
+	}
+	if len(subnets) < minMeasured {
 		return row
 	}
 	located, err := locatedIn(ctx, asns(subnets), countries)
@@ -96,6 +94,9 @@ func describe(ctx context.Context, h Hoster) Row {
 	}
 	subnets = slices.DeleteFunc(subnets, func(s Subnet) bool { return !s.in(located) })
 	row.Measured = len(subnets)
+	if row.Measured < minMeasured {
+		return row
+	}
 	for _, s := range subnets {
 		if s.Status == "open" {
 			row.Open++
