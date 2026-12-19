@@ -67,6 +67,8 @@ configure_xray() {
     --data-urlencode "publicKey=$(awk -F': ' '/PublicKey/ { print $2 }' <<<"$keys")" | jq -r .)"
   # reserved is the three raw bytes of client_id; jq's @base64d would mangle bytes above 127.
   # The endpoint is Cloudflare's IPv4: by name the core may dial the AAAA, which never answers (3x-ui #5205).
+  # keepAlive: a session left idle for hours went dead on a node while fresh ones worked; 25 s is the interval wg(8)
+  # gives for stateful firewalls.
   reserved="$(jq -r '.config.config.client_id // .data.client_id' <<<"$warp" | base64 -d | od -An -tu1 | jq -sc .)"
   warp_outbound="$(jq -c --argjson reserved "$reserved" '.config.config as $device | {
     tag: "warp",
@@ -82,7 +84,8 @@ configure_xray() {
       reserved: $reserved,
       peers: [{
         publicKey: $device.peers[0].public_key,
-        endpoint: (($device.peers[0].endpoint.v4 | sub(":[0-9]+$"; "")) + ":" + ($device.peers[0].endpoint.ports[0] | tostring))
+        endpoint: (($device.peers[0].endpoint.v4 | sub(":[0-9]+$"; "")) + ":" + ($device.peers[0].endpoint.ports[0] | tostring)),
+        keepAlive: 25
       }]
     }
   }' <<<"$warp")"
