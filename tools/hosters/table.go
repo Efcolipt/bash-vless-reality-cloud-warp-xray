@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func markdown(fit, unfit []Row, movers Movers) string {
+func markdown(fit, unfit []Row, movers *Movers) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `# VPN exit hosters in the Netherlands and Germany
 
@@ -51,14 +51,18 @@ Atlas gives it.
 **?** is a source that did not answer this run.
 
 `, time.Now().UTC().Format("2006-01-02 15:04"))
-	var changed []string
-	for _, m := range movers.Worse {
-		changed = append(changed, fmt.Sprintf("%s −%d", m.Name, m.Worse))
+	changed := "?"
+	if movers != nil {
+		var names []string
+		for _, m := range movers.Worse {
+			names = append(names, fmt.Sprintf("%s −%d", m.Name, m.Worse))
+		}
+		for _, m := range movers.Better {
+			names = append(names, fmt.Sprintf("%s +%d", m.Name, m.Better))
+		}
+		changed = cmp.Or(strings.Join(names, ", "), "none")
 	}
-	for _, m := range movers.Better {
-		changed = append(changed, fmt.Sprintf("%s +%d", m.Name, m.Better))
-	}
-	fmt.Fprintf(&b, "Subnets that changed in a day: %s.\n\n## Ranked: measures\n\n", strings.Join(changed, ", "))
+	fmt.Fprintf(&b, "Subnets that changed in a day: %s.\n\n## Ranked: measures\n\n", changed)
 	b.WriteString("| Score | Hoster | Cities | Open | Blocks | Stability | 7 days | Ping | IX | Mobile | Abuse | Upstreams | Registered | Geofeed | RPKI | Flags |\n")
 	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range fit {
@@ -103,18 +107,23 @@ func count(n *int) string {
 // openCell is the share of live addresses that open from Russia, of how many subnets measured of how many there.
 func (r Row) openCell() string {
 	switch {
-	case r.Measured == 0 && r.Page != "":
+	case r.failed != "":
+		return "?"
+	case r.Measured > 0:
+		return fmt.Sprintf("%.0f%% of %d (of %d)", 100*r.Open/float64(r.Measured), r.Measured, r.Subnets)
+	case r.Page != "":
 		// None of its subnets is in the countries: the whole network's share, as Red Atlas gives it.
 		return fmt.Sprintf("network %.0f%%", r.OpenPct)
-	case r.Measured == 0:
-		return ""
 	}
-	return fmt.Sprintf("%.0f%% of %d (of %d)", 100*r.Open/float64(r.Measured), r.Measured, r.Subnets)
+	return ""
 }
 
 // blocksCell is how many subnets are closed by measure, in the register, and both.
 func (r Row) blocksCell() string {
-	if r.Measured == 0 {
+	switch {
+	case r.failed != "":
+		return "?"
+	case r.Measured == 0:
 		return ""
 	}
 	return fmt.Sprintf("%d / %d / %d", r.Closed, r.Blocked, r.Both)

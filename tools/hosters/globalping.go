@@ -11,13 +11,16 @@ import (
 	"time"
 )
 
-// stPetersburgHomes are the probes every hoster is pinged from, two for each hoster with a second address for the ones
-// whose first stays silent.
+// stPetersburgHomes are the probes every hoster is pinged from: two home networks in St Petersburg.
 var stPetersburgHomes = []map[string]any{{"magic": "Saint Petersburg+eyeball-network", "limit": 2}}
 
 // globalpingToken is the repository's GLOBALPING_TOKEN secret: Globalping counts an anonymous caller's 250 results an
 // hour by address, and GitHub's runners share theirs with every other job, so without it a day's pings can be refused.
 var globalpingToken = os.Getenv("GLOBALPING_TOKEN")
+
+// errSilent is a measurement whose probes got no answer, which another address of the subnet may give.
+var errSilent = errors.New("no probe got an answer")
+
 // Ping is the round trip and loss from St Petersburg home networks to an open subnet of the hoster in the countries,
 // the median over the probes that answered.
 type Ping struct {
@@ -78,19 +81,15 @@ func (p *Ping) String() string {
 	}
 }
 
-// pingSubnet pings a subnet's gateway, .1, or .254 where .1 drops pings; the ID is the last measurement made, whose
-// probes a later one can reuse.
+// pingSubnet pings a subnet's gateway, .1, or .254 where no probe got an answer from .1; the ID is the last
+// measurement made, whose probes a later one can reuse.
 func pingSubnet(ctx context.Context, subnet string, probes any) (*Ping, string, error) {
 	base := strings.TrimSuffix(subnet, ".0")
-	var id string
-	var err error
-	for _, last := range []string{".1", ".254"} {
-		var p *Ping
-		if p, id, err = ping(ctx, base+last, probes); p != nil {
-			return p, id, nil
-		}
+	p, id, err := ping(ctx, base+".1", probes)
+	if errors.Is(err, errSilent) {
+		p, id, err = ping(ctx, base+".254", probes)
 	}
-	return nil, id, err
+	return p, id, err
 }
 
 func ping(ctx context.Context, target string, probes any) (*Ping, string, error) {
@@ -133,7 +132,7 @@ func ping(ctx context.Context, target string, probes any) (*Ping, string, error)
 		}
 	}
 	if len(ms) == 0 {
-		return nil, created.ID, errors.New(target + ": no probe got an answer")
+		return nil, created.ID, fmt.Errorf("%s: %w", target, errSilent)
 	}
 	return &Ping{Ms: median(ms), Loss: median(loss)}, created.ID, nil
 }

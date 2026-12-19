@@ -61,6 +61,8 @@ type Price struct {
 	Checked  string  `json:"checked"`
 }
 
+func (p Price) String() string { return strings.TrimSpace(fmt.Sprintf("%g %s %s", p.Amount, p.Currency, p.Plan)) }
+
 // Cut is Red Atlas's test of the hoster's addresses for a connection cut after 16 KB, per network it tried.
 type Cut struct {
 	HasCut bool  `json:"has_cut"`
@@ -207,7 +209,7 @@ func asns(subnets []Subnet) []int {
 	return slices.Compact(all)
 }
 
-// Movers are the hosters whose subnets changed status in a day.
+// Movers are the hosters whose subnets changed status in a day, nil where Red Atlas's summary did not answer.
 type Movers struct {
 	Worse []struct {
 		Name  string `json:"name"`
@@ -219,10 +221,12 @@ type Movers struct {
 	} `json:"better"`
 }
 
-func atlasMovers(ctx context.Context) (Movers, error) {
+func atlasMovers(ctx context.Context) (*Movers, error) {
 	var body struct {
 		Movers Movers `json:"movers_24h"`
 	}
-	err := atlasGet(ctx, "/summary", &body)
-	return body.Movers, err
+	if err := atlasGet(ctx, "/summary", &body); err != nil {
+		return nil, err
+	}
+	return &body.Movers, nil
 }

@@ -1,7 +1,6 @@
 [
   {
     "id": "adminvps",
-    "name": "AdminVPS",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -9,10 +8,8 @@
       "card": true,
       "paypal": null,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": true,
-      "other": "YooMoney, foreign cards",
       "source": "https://adminvps.ru"
     },
     "kyc": null,
@@ -26,16 +23,11 @@
   },
   {
     "id": "akenai",
-    "name": "Akenai",
     "checked": "2026-12-19",
     "price": {
       "amount": 6.99,
       "currency": "USD",
       "plan": "VPS-1 (DE)",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "10 TB/mo outbound",
-      "port": "10 Gbps",
       "source": "https://akenai.host"
     },
     "traffic": {
@@ -51,7 +43,6 @@
   },
   {
     "id": "alfahost",
-    "name": "Alfahost",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -59,10 +50,8 @@
       "card": null,
       "paypal": null,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": true,
-      "other": "Russian bank cards restored",
       "source": "https://alfahost.io"
     },
     "kyc": null,
@@ -80,17 +69,11 @@
   },
   {
     "id": "alsycon",
-    "name": "Alsycon",
     "checked": "2026-12-19",
     "price": {
       "amount": 6,
       "currency": "EUR",
       "plan": "2 GB",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "unmetered",
-      "port": "1 Gbps",
-      "location": "NL",
       "source": "https://alsycon.nl"
     },
     "traffic": {
@@ -106,7 +89,6 @@
   },
   {
     "id": "anwhale",
-    "name": "Anwhale Cloud",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -122,16 +104,11 @@
   },
   {
     "id": "astravps",
-    "name": "AstraVPS",
     "checked": "2026-12-19",
     "price": {
       "amount": 275,
       "currency": "RUB",
       "plan": "cheapest (from)",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": "not stated",
-      "port": "not stated",
       "source": "https://astravps.cloud"
     },
     "traffic": null,
@@ -139,10 +116,8 @@
       "card": null,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "CryptoBot",
       "sbp": true,
       "card_ru": null,
-      "other": "Platega (cards/SBP)",
       "source": "https://astravps.cloud/terms"
     },
     "kyc": null,
@@ -156,7 +131,6 @@
   },
   {
     "id": "aurologic",
-    "name": "aurologic",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -172,7 +146,6 @@
   },
   {
     "id": "cherry",
-    "name": "Cherry Servers",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -180,10 +153,8 @@
       "card": true,
       "paypal": true,
       "crypto": true,
-      "crypto_note": "coins not listed",
       "sbp": null,
       "card_ru": null,
-      "other": "20+ methods",
       "source": "https://www.cherryservers.com/pricing"
     },
     "kyc": null,
@@ -200,7 +171,6 @@
   },
   {
     "id": "clouvider",
-    "name": "Clouvider",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -216,7 +186,6 @@
   },
   {
     "id": "datacheap",
-    "name": "DataCheap",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -224,10 +193,8 @@
       "card": true,
       "paypal": true,
       "crypto": null,
-      "crypto_note": null,
       "sbp": true,
       "card_ru": true,
-      "other": "bank transfer, Tinkoff, Sber",
       "source": "https://datacheap.ru/about/payments/"
     },
     "kyc": null,
@@ -237,7 +204,6 @@
   },
   {
     "id": "datagio",
-    "name": "Datagio",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -253,16 +219,11 @@
   },
   {
     "id": "dhost",
-    "name": "DHost",
     "checked": "2026-12-19",
     "price": {
       "amount": 4,
       "currency": "EUR",
       "plan": "Digit 1",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "unlimited",
-      "port": "10 Gbit/s",
       "source": "https://dhost.su"
     },
     "traffic": {
@@ -274,10 +235,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "CryptoBot, xRocket, 2328.io",
       "sbp": true,
       "card_ru": true,
-      "other": "Visa/Mastercard international",
       "source": "https://dhost.su/payment"
     },
     "kyc": null,
@@ -295,7 +254,6 @@
   },
   {
     "id": "doubleservers",
-    "name": "Doubleservers",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -311,17 +269,11 @@
   },
   {
     "id": "expresshost",
-    "name": "ExpressHost",
     "checked": "2026-12-19",
     "price": {
       "amount": 3.14,
       "currency": "USD",
       "plan": "DE-R9-1 (30 days)",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": null,
-      "port": "25 Gbit/s",
-      "location": "DE",
       "source": "https://express.host/tariffs"
     },
     "traffic": null,
@@ -348,16 +300,11 @@
   },
   {
     "id": "forestsnet",
-    "name": "ForestsNet Cloud",
     "checked": "2026-12-19",
     "price": {
       "amount": 6,
       "currency": "EUR",
       "plan": "EP-1 (NL)",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "5 TB outbound",
-      "port": "1-10 Gbit/s",
       "source": "https://forestsnet.cloud"
     },
     "traffic": {
@@ -369,10 +316,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": null,
       "sbp": true,
       "card_ru": null,
-      "other": null,
       "source": "https://forestsnet.cloud"
     },
     "kyc": {
@@ -386,7 +331,6 @@
   },
   {
     "id": "fourvps",
-    "name": "4VPS",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -401,7 +345,6 @@
   },
   {
     "id": "gthost",
-    "name": "GTHost",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -417,7 +360,6 @@
   },
   {
     "id": "h2nexus",
-    "name": "H2Nexus",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -433,17 +375,11 @@
   },
   {
     "id": "hiphosting",
-    "name": "Hip Hosting",
     "checked": "2026-12-19",
     "price": {
       "amount": 3,
       "currency": "USD",
       "plan": "Ubuntu VPS",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": null,
-      "port": "200 Mbps",
-      "location": null,
       "source": "https://hip.hosting"
     },
     "traffic": null,
@@ -459,17 +395,11 @@
   },
   {
     "id": "hnielsen",
-    "name": "hostingby.design",
     "checked": "2026-12-19",
     "price": {
       "amount": 5,
       "currency": "EUR",
       "plan": "4vCPU 6GB",
-      "vcpu": 4,
-      "ram_gb": 6,
-      "traffic": null,
-      "port": "10Gbit shared",
-      "location": "NL",
       "source": "https://hostingby.design"
     },
     "traffic": null,
@@ -481,7 +411,6 @@
   },
   {
     "id": "hostkey",
-    "name": "HOSTKEY",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -496,16 +425,11 @@
   },
   {
     "id": "hostoff",
-    "name": "Hostoff",
     "checked": "2026-12-19",
     "price": {
       "amount": 4.99,
       "currency": "EUR",
       "plan": "Core-1 Lite (NL)",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "unlimited, fair usage",
-      "port": "up to 10 Gbps",
       "source": "https://hostoff.net/vps"
     },
     "traffic": {
@@ -517,10 +441,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "Bitcoin, Ethereum, USDT, LTC",
       "sbp": null,
       "card_ru": null,
-      "other": "electronic payment systems, bank transfer (legal entities)",
       "source": "https://hostoff.net/terms"
     },
     "kyc": null,
@@ -541,16 +463,11 @@
   },
   {
     "id": "hostslim",
-    "name": "HostSlim",
     "checked": "2026-12-19",
     "price": {
       "amount": 6.97,
       "currency": "EUR",
       "plan": "VPS KVM Amsterdam (from)",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": "unmetered",
-      "port": "10 Gbps",
       "source": "https://www.hostslim.eu/vps"
     },
     "traffic": {
@@ -562,10 +479,8 @@
       "card": true,
       "paypal": true,
       "crypto": true,
-      "crypto_note": "Bitcoin",
       "sbp": null,
       "card_ru": null,
-      "other": "iDEAL, SEPA bank wire",
       "source": "https://www.hostslim.eu/terms-of-service"
     },
     "kyc": null,
@@ -575,7 +490,6 @@
   },
   {
     "id": "hostzealot",
-    "name": "HostZealot",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -583,10 +497,8 @@
       "card": null,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "'over 50 payment methods, including cryptocurrencies'",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://www.hostzealot.com/"
     },
     "kyc": {
@@ -604,7 +516,6 @@
   },
   {
     "id": "intercolo",
-    "name": "intercolo",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -623,7 +534,6 @@
   },
   {
     "id": "itgarage",
-    "name": "it-garage",
     "checked": "2026-12-19",
     "price": null,
     "traffic": {
@@ -643,7 +553,6 @@
   },
   {
     "id": "kamatera",
-    "name": "Kamatera",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -658,7 +567,6 @@
   },
   {
     "id": "kimaro",
-    "name": "Kimaro",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -674,16 +582,11 @@
   },
   {
     "id": "kvmka",
-    "name": "Kvmka.com",
     "checked": "2026-12-19",
     "price": {
       "amount": 4,
       "currency": "EUR",
       "plan": "NL-AMS-01",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "unlimited*",
-      "port": "up to 10 Mbit",
       "source": "https://kvmka.com"
     },
     "traffic": {
@@ -703,7 +606,6 @@
   },
   {
     "id": "kyonix",
-    "name": "Kyonix",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -711,10 +613,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "Heleket, Crypto Bot, xRocket",
       "sbp": null,
       "card_ru": true,
-      "other": "Stripe (intl cards), T-Kassa (CIS cards), Lolzteam; 3.5% fee",
       "source": "https://kyonix.com/ru/payment-methods"
     },
     "kyc": null,
@@ -724,7 +624,6 @@
   },
   {
     "id": "landvps",
-    "name": "LandVPS",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -732,10 +631,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "'20+ methods incl. cryptocurrency', Stripe",
       "sbp": null,
       "card_ru": null,
-      "other": "Stripe, bank transfer",
       "source": "https://landvps.ru/pricing/"
     },
     "kyc": null,
@@ -749,7 +646,6 @@
   },
   {
     "id": "layer7",
-    "name": "Layer7",
     "checked": "2026-12-19",
     "price": null,
     "traffic": {
@@ -761,10 +657,8 @@
       "card": true,
       "paypal": true,
       "crypto": true,
-      "crypto_note": "coins not listed",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://layer7.net/"
     },
     "kyc": null,
@@ -774,7 +668,6 @@
   },
   {
     "id": "leaseweb",
-    "name": "Leaseweb",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -794,7 +687,6 @@
   },
   {
     "id": "likevps",
-    "name": "LikeVPS",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -802,10 +694,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "coins not listed",
       "sbp": true,
       "card_ru": true,
-      "other": "Mir and world cards",
       "source": "https://likevps.net"
     },
     "kyc": {
@@ -819,17 +709,11 @@
   },
   {
     "id": "melbicom",
-    "name": "Melbicom",
     "checked": "2026-12-19",
     "price": {
       "amount": 3.9,
       "currency": "EUR",
       "plan": "VDS-1-SSD-AMS",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": null,
-      "port": null,
-      "location": "NL",
       "source": "https://www.melbicom.net/virtualserver/"
     },
     "traffic": null,
@@ -845,16 +729,11 @@
   },
   {
     "id": "mhost",
-    "name": "MHost",
     "checked": "2026-12-19",
     "price": {
       "amount": 4.5,
       "currency": "EUR",
       "plan": "Plan 1 (-25% promo, list 6)",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "not stated",
-      "port": "2.5 Gbps",
       "source": "https://mhost.ee/pricing"
     },
     "traffic": {
@@ -878,7 +757,6 @@
   },
   {
     "id": "misaka",
-    "name": "Misaka",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -894,17 +772,11 @@
   },
   {
     "id": "mivocloud",
-    "name": "MivoCloud",
     "checked": "2026-12-19",
     "price": {
       "amount": 5.1,
       "currency": "EUR",
       "plan": "N1",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "2 TB*",
-      "port": "1 Gbps",
-      "location": null,
       "source": "https://mivocloud.com"
     },
     "traffic": null,
@@ -912,10 +784,8 @@
       "card": true,
       "paypal": null,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://mivocloud.com"
     },
     "kyc": {
@@ -933,16 +803,11 @@
   },
   {
     "id": "mvps",
-    "name": "Mvps",
     "checked": "2026-12-19",
     "price": {
       "amount": 4.0,
       "currency": "EUR",
       "plan": "VPS ONE",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "2 TB",
-      "port": "not stated",
       "source": "https://mvps.net/vps/pricing"
     },
     "traffic": null,
@@ -954,17 +819,11 @@
   },
   {
     "id": "nforce",
-    "name": "NForce",
     "checked": "2026-12-19",
     "price": {
       "amount": 12,
       "currency": "EUR",
       "plan": "Cloud Hosting Bronze",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": null,
-      "port": null,
-      "location": null,
       "source": "https://www.nforce.com/Cloud-Hosting/2"
     },
     "traffic": null,
@@ -976,7 +835,6 @@
   },
   {
     "id": "nktele",
-    "name": "NKtelecom",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -984,10 +842,8 @@
       "card": null,
       "paypal": true,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://nktele.com"
     },
     "kyc": {
@@ -1009,17 +865,11 @@
   },
   {
     "id": "notbad",
-    "name": "Notbad",
     "checked": "2026-12-19",
     "price": {
       "amount": 4,
       "currency": "USD",
       "plan": "START",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": null,
-      "port": "100 Mbit/s",
-      "location": "any",
       "source": "https://notbad.cloud"
     },
     "traffic": null,
@@ -1027,10 +877,8 @@
       "card": null,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "coins not listed",
       "sbp": true,
       "card_ru": true,
-      "other": null,
       "source": "https://notbad.cloud"
     },
     "kyc": null,
@@ -1048,7 +896,6 @@
   },
   {
     "id": "novoserve",
-    "name": "NovoServe",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1068,17 +915,11 @@
   },
   {
     "id": "nuxt",
-    "name": "nuxt",
     "checked": "2026-12-19",
     "price": {
       "amount": 209,
       "currency": "RUB",
       "plan": "1 GB",
-      "vcpu": null,
-      "ram_gb": 1,
-      "traffic": null,
-      "port": "100 Mbit/s",
-      "location": null,
       "source": "https://nuxt.cloud/ru/virtual-servers"
     },
     "traffic": null,
@@ -1094,16 +935,11 @@
   },
   {
     "id": "oblako",
-    "name": "Oblako",
     "checked": "2026-12-19",
     "price": {
       "amount": 2.99,
       "currency": "USD",
       "plan": "VPS-1 (DE)",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "unlimited*",
-      "port": "1 Gbps",
       "source": "https://oblako.sh/vps"
     },
     "traffic": {
@@ -1115,10 +951,8 @@
       "card": null,
       "paypal": null,
       "crypto": true,
-      "crypto_note": null,
       "sbp": true,
       "card_ru": true,
-      "other": "prepaid 1-3 months",
       "source": "https://oblako.sh/vps"
     },
     "kyc": {
@@ -1143,17 +977,11 @@
   },
   {
     "id": "ovh",
-    "name": "OVHcloud",
     "checked": "2026-12-19",
     "price": {
       "amount": 4.54,
       "currency": "USD",
       "plan": "VPS-1 (2027)",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": "unlimited",
-      "port": "500 Mbps",
-      "location": null,
       "source": "https://www.ovhcloud.com"
     },
     "traffic": null,
@@ -1165,17 +993,11 @@
   },
   {
     "id": "phylex",
-    "name": "Phylex",
     "checked": "2026-12-19",
     "price": {
       "amount": 3.49,
       "currency": "EUR",
       "plan": "AER 1 (shown Sold Out)",
-      "vcpu": 2,
-      "ram_gb": 4,
-      "traffic": "fair use",
-      "port": "<=1 Gbps",
-      "location": "NL",
       "source": "https://phylex.net/kvm-servers/epyc-7402p"
     },
     "traffic": {
@@ -1195,17 +1017,11 @@
   },
   {
     "id": "pirs",
-    "name": "Pirs.host",
     "checked": "2026-12-19",
     "price": {
       "amount": 349,
       "currency": "RUB",
       "plan": "Мини",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "10 TB",
-      "port": "250 Mbit/s",
-      "location": "any",
       "source": "https://pirs.host"
     },
     "traffic": null,
@@ -1213,10 +1029,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": null,
       "sbp": true,
       "card_ru": null,
-      "other": "foreign card, SBP, crypto",
       "source": "https://pirs.host"
     },
     "kyc": null,
@@ -1230,7 +1044,6 @@
   },
   {
     "id": "play2go",
-    "name": "Play2Go",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1246,17 +1059,11 @@
   },
   {
     "id": "redhost",
-    "name": "Red Host (наш хостинг)",
     "checked": "2026-12-19",
     "price": {
       "amount": 490,
       "currency": "RUB",
       "plan": "Старт",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": null,
-      "port": "1 Gbit/s",
-      "location": "any",
       "source": "https://host.redline.ac/"
     },
     "traffic": null,
@@ -1264,10 +1071,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "coins not listed",
       "sbp": true,
       "card_ru": null,
-      "other": null,
       "source": "https://host.redline.ac/"
     },
     "kyc": null,
@@ -1285,17 +1090,11 @@
   },
   {
     "id": "royalehosting",
-    "name": "RoyaleHosting",
     "checked": "2026-12-19",
     "price": {
       "amount": 5,
       "currency": "EUR",
       "plan": "VPS 2GB",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "from 25 TB/mo",
-      "port": "1 Gbps",
-      "location": "NL",
       "source": "https://royalehosting.net/store/vps"
     },
     "traffic": {
@@ -1315,16 +1114,11 @@
   },
   {
     "id": "serva",
-    "name": "Serva",
     "checked": "2026-12-19",
     "price": {
       "amount": 4.99,
       "currency": "EUR",
       "plan": "Micro",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "unlimited",
-      "port": "not stated",
       "source": "https://serva.one"
     },
     "traffic": {
@@ -1336,10 +1130,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": "bank transfer",
       "source": "https://serva.one"
     },
     "kyc": null,
@@ -1349,17 +1141,11 @@
   },
   {
     "id": "server",
-    "name": "Server",
     "checked": "2026-12-19",
     "price": {
       "amount": 8.2,
       "currency": "USD",
       "plan": "Shared Standard 3 vCPU",
-      "vcpu": 3,
-      "ram_gb": 4,
-      "traffic": "5 TB",
-      "port": null,
-      "location": null,
       "source": "https://server.net/vps-server"
     },
     "traffic": null,
@@ -1367,10 +1153,8 @@
       "card": true,
       "paypal": null,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": "Debit card, direct debit, bank transfer",
       "source": "https://server.net/terms-and-conditions"
     },
     "kyc": {
@@ -1388,7 +1172,6 @@
   },
   {
     "id": "serverion",
-    "name": "Serverion",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1396,10 +1179,8 @@
       "card": true,
       "paypal": true,
       "crypto": true,
-      "crypto_note": "coins not listed; deposits non-refundable",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://www.serverion.com/"
     },
     "kyc": null,
@@ -1413,17 +1194,11 @@
   },
   {
     "id": "servers",
-    "name": "Servers",
     "checked": "2026-12-19",
     "price": {
       "amount": 9.99,
       "currency": "EUR",
       "plan": "Anonymous ARM VPS",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": "20 TB out, in unlimited",
-      "port": null,
-      "location": null,
       "source": "https://servers.guru"
     },
     "traffic": null,
@@ -1431,10 +1206,8 @@
       "card": true,
       "paypal": true,
       "crypto": true,
-      "crypto_note": "Bitcoin, Monero, Litecoin, Ethereum, USDT, BCH, Tron",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://servers.guru"
     },
     "kyc": {
@@ -1452,7 +1225,6 @@
   },
   {
     "id": "servhost",
-    "name": "Serv.host",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1460,10 +1232,8 @@
       "card": true,
       "paypal": null,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": true,
-      "other": "Russian and foreign cards",
       "source": "https://serv.host"
     },
     "kyc": null,
@@ -1473,16 +1243,11 @@
   },
   {
     "id": "snel",
-    "name": "Snel.com",
     "checked": "2026-12-19",
     "price": {
       "amount": 6.99,
       "currency": "EUR",
       "plan": "VPS Core",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "unlimited",
-      "port": "1 Gbps uplink per VPS",
       "source": "https://www.snel.com/vps/"
     },
     "traffic": null,
@@ -1498,7 +1263,6 @@
   },
   {
     "id": "snowcore",
-    "name": "Snowcore",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1506,10 +1270,8 @@
       "card": null,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "Bitcoin, Litecoin and others",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://snowcore.io"
     },
     "kyc": null,
@@ -1523,7 +1285,6 @@
   },
   {
     "id": "soulful",
-    "name": "Soulful Host",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1531,10 +1292,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://soulful.host"
     },
     "kyc": null,
@@ -1544,16 +1303,11 @@
   },
   {
     "id": "spacecore",
-    "name": "SpaceCore",
     "checked": "2026-12-19",
     "price": {
       "amount": 4.8,
       "currency": "EUR",
       "plan": "VPS (from)",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": "20 TB on 5 Gbps plans",
-      "port": "5 Gbps",
       "source": "https://spacecore.pro/vps"
     },
     "traffic": null,
@@ -1561,10 +1315,8 @@
       "card": true,
       "paypal": true,
       "crypto": true,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": "Wise",
       "source": "https://spacecore.pro/vps-hosting"
     },
     "kyc": null,
@@ -1574,7 +1326,6 @@
   },
   {
     "id": "timeweb",
-    "name": "Timeweb Cloud",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1593,16 +1344,11 @@
   },
   {
     "id": "turtleguard",
-    "name": "TurtleGuard",
     "checked": "2026-12-19",
     "price": {
       "amount": 6,
       "currency": "USD",
       "plan": "VPS 1GB",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "unlimited",
-      "port": "1-50 Gbit/s",
       "source": "https://turtleguard.cloud/vps"
     },
     "traffic": {
@@ -1622,7 +1368,6 @@
   },
   {
     "id": "vdsina",
-    "name": "VDSina",
     "checked": "2026-12-19",
     "price": null,
     "traffic": {
@@ -1646,17 +1391,11 @@
   },
   {
     "id": "veesp",
-    "name": "Veesp",
     "checked": "2026-12-19",
     "price": {
       "amount": 5,
       "currency": "EUR",
       "plan": "VM 1",
-      "vcpu": 1,
-      "ram_gb": 1,
-      "traffic": "unlimited",
-      "port": "1 Gbit",
-      "location": "NL",
       "source": "https://veesp.com/products/vps/"
     },
     "traffic": {
@@ -1668,10 +1407,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "coins not listed",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://veesp.com/terms/"
     },
     "kyc": {
@@ -1689,17 +1426,11 @@
   },
   {
     "id": "vps1",
-    "name": "Vps1",
     "checked": "2026-12-19",
     "price": {
       "amount": 7.1,
       "currency": "USD",
       "plan": "cheapest KVM VPS",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": null,
-      "port": null,
-      "location": "any",
       "source": "https://vps.one/pricing"
     },
     "traffic": null,
@@ -1707,10 +1438,8 @@
       "card": true,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "coins not listed",
       "sbp": null,
       "card_ru": null,
-      "other": "WebMoney",
       "source": "https://vps.one/pricing"
     },
     "kyc": {
@@ -1731,17 +1460,11 @@
   },
   {
     "id": "vpslab",
-    "name": "VPSLab",
     "checked": "2026-12-19",
     "price": {
       "amount": 9.99,
       "currency": "EUR",
       "plan": "30 GB NVMe",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": "10 TB",
-      "port": "10 Gbit",
-      "location": null,
       "source": "https://vpslab.cloud"
     },
     "traffic": null,
@@ -1749,10 +1472,8 @@
       "card": null,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "BTC, XMR, ETH, USDT",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://vpslab.cloud"
     },
     "kyc": {
@@ -1770,7 +1491,6 @@
   },
   {
     "id": "vpspay",
-    "name": "VPSPay",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1778,10 +1498,8 @@
       "card": null,
       "paypal": null,
       "crypto": true,
-      "crypto_note": "'Оплата криптой' or LZT balance",
       "sbp": null,
       "card_ru": null,
-      "other": null,
       "source": "https://vpspay.cloud/vps"
     },
     "kyc": null,
@@ -1795,17 +1513,11 @@
   },
   {
     "id": "waicore",
-    "name": "Waicore",
     "checked": "2026-12-19",
     "price": {
       "amount": 6,
       "currency": "EUR",
       "plan": "cheapest 'from' (DE/FI/PL)",
-      "vcpu": null,
-      "ram_gb": null,
-      "traffic": null,
-      "port": null,
-      "location": "any",
       "source": "https://waicore.com/ru/prices"
     },
     "traffic": null,
@@ -1813,10 +1525,8 @@
       "card": true,
       "paypal": null,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": "Bank cards with auto-renew",
       "source": "https://waicore.com/ru/faq"
     },
     "kyc": null,
@@ -1826,7 +1536,6 @@
   },
   {
     "id": "wcloud",
-    "name": "WCloud",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1842,7 +1551,6 @@
   },
   {
     "id": "weyro",
-    "name": "Weyro",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1861,7 +1569,6 @@
   },
   {
     "id": "worldstream",
-    "name": "Worldstream",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1869,10 +1576,8 @@
       "card": true,
       "paypal": true,
       "crypto": null,
-      "crypto_note": null,
       "sbp": null,
       "card_ru": null,
-      "other": "iDEAL, Amex, Maestro, Bancontact, Giropay, Alipay; crypto not listed",
       "source": "https://www.worldstream.com/en/payment-methods"
     },
     "kyc": null,
@@ -1882,7 +1587,6 @@
   },
   {
     "id": "xorek",
-    "name": "Xorek",
     "checked": "2026-12-19",
     "price": null,
     "traffic": null,
@@ -1890,10 +1594,8 @@
       "card": null,
       "paypal": null,
       "crypto": null,
-      "crypto_note": null,
       "sbp": true,
       "card_ru": true,
-      "other": "Mir card, SBP",
       "source": "https://xorek.cloud/ru"
     },
     "kyc": null,
@@ -1903,17 +1605,11 @@
   },
   {
     "id": "yottasrc",
-    "name": "YottaSrc",
     "checked": "2026-12-19",
     "price": {
       "amount": 2.75,
       "currency": "EUR",
       "plan": "VPS YTA 1",
-      "vcpu": 1,
-      "ram_gb": 2,
-      "traffic": "25 TB",
-      "port": "1 Gbit/s",
-      "location": "any",
       "source": "https://yottasrc.com/vps/"
     },
     "traffic": null,
@@ -1921,10 +1617,8 @@
       "card": true,
       "paypal": true,
       "crypto": true,
-      "crypto_note": "Binance, Coinbase (coins not listed)",
       "sbp": true,
       "card_ru": null,
-      "other": "AliPay, Google Pay, Apple Pay, Revolut Pay",
       "source": "https://yottasrc.com/payment-methods/"
     },
     "kyc": null,

@@ -15,11 +15,8 @@ type Site struct {
 	ID      string `json:"id"`
 	Checked string `json:"checked"`
 	Price   *struct {
-		Amount   float64  `json:"amount"`
-		Currency string   `json:"currency"`
-		Plan     string   `json:"plan"`
-		Source   string   `json:"source"`
-		Rub      *float64 `json:"rub"`
+		Price
+		Rub *float64 `json:"rub"`
 	} `json:"price"`
 	Traffic *struct {
 		Policy string `json:"policy"`
@@ -95,29 +92,29 @@ func yesNo(b *bool) string {
 	return map[bool]string{true: "yes", false: "no"}[*b]
 }
 
-// siteKYC, siteHourly, siteIPChange and siteVPN are the read answer, empty where it was not found.
-func (s *Site) siteKYC() string {
+// kyc, hourly, ipChange and vpn are the read answer, empty where it was not found.
+func (s *Site) kyc() string {
 	if s == nil || s.KYC == nil || s.KYC.Required == nil {
 		return ""
 	}
 	return cell(strings.TrimSpace(yesNo(s.KYC.Required) + " " + paren(s.KYC.Note)))
 }
 
-func (s *Site) siteHourly() string {
+func (s *Site) hourly() string {
 	if s == nil || s.Hourly == nil {
 		return ""
 	}
 	return yesNo(s.Hourly.Value)
 }
 
-func (s *Site) siteIPChange() string {
+func (s *Site) ipChange() string {
 	if s == nil || s.IPChange == nil || s.IPChange.Available == nil {
 		return ""
 	}
 	return cell(strings.TrimSpace(yesNo(s.IPChange.Available) + " " + paren(s.IPChange.Price)))
 }
 
-func (s *Site) siteVPN() string {
+func (s *Site) vpn() string {
 	if s == nil || s.VPNAllowed == nil {
 		return ""
 	}

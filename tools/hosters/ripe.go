@@ -42,7 +42,7 @@ type location struct {
 
 // locatedIn are the prefixes the ASNs announce that MaxMind, through RIPEstat, places mostly in one of the countries.
 // Red Atlas does not say where a subnet is, and a hoster in several countries has most of its subnets elsewhere.
-func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Prefix, error) {
+func locatedIn(ctx context.Context, asns []int) ([]netip.Prefix, error) {
 	var in []netip.Prefix
 	for _, asn := range asns {
 		resources, err := locatedBy(ctx, asn)
@@ -54,7 +54,7 @@ func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Pre
 				continue
 			}
 			most := slices.MaxFunc(r.Locations, func(a, b location) int { return cmp.Compare(a.Covered, b.Covered) })
-			if prefix, err := netip.ParsePrefix(r.Resource); err == nil && slices.Contains(countries, most.Country) {
+			if prefix, err := netip.ParsePrefix(r.Resource); err == nil && inCountries(most.Country) {
 				in = append(in, prefix)
 			}
 		}
@@ -71,7 +71,8 @@ type placed struct {
 }
 
 // locatedBy is where MaxMind places every IPv4 prefix the network announces. RIPEstat answers for the whole network at
-// once, but times out on one as large as Hetzner's, which is then asked prefix by prefix.
+// once, but times out on one as large as Hetzner's, which is then asked prefix by prefix without trying the whole
+// network again.
 func locatedBy(ctx context.Context, asn int) ([]placed, error) {
 	var whole struct {
 		Data struct {
@@ -79,7 +80,7 @@ func locatedBy(ctx context.Context, asn int) ([]placed, error) {
 		} `json:"data"`
 	}
 	query := fmt.Sprintf("https://stat.ripe.net/data/maxmind-geo-lite-announced-by-as/data.json?resource=AS%d", asn)
-	if err := get(ctx, query, &whole); err == nil {
+	if err := (request{url: query}).once(ctx, &whole); err == nil {
 		return whole.Data.Resources, nil
 	}
 	var announced struct {
@@ -167,12 +168,12 @@ func (r *Registration) located() *float64 {
 		return nil
 	}
 	agree, sources := 1.0, 2.0
-	if !slices.ContainsFunc(r.Countries, func(c string) bool { return !slices.Contains(countries, c) }) {
+	if !slices.ContainsFunc(r.Countries, func(c string) bool { return !inCountries(c) }) {
 		agree++
 	}
 	if r.GeofeedURL != "" {
 		sources++
-		if slices.Contains(countries, r.Geofeed) {
+		if inCountries(r.Geofeed) {
 			agree++
 		}
 	}

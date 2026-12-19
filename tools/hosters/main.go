@@ -32,12 +32,12 @@ const (
 )
 
 // Row is Red Atlas's hoster with what was measured on its subnets in the countries that are not down: Measured is how
-// many Red Atlas has a verdict on of the Subnets /24 the hoster announces there, Open the sum of their open shares, Closed how many Red Atlas does not find open from
-// every Russian network, Blocked how many the Russian register holds and Both how many are both, Dropped whether
-// Spamhaus lists any, Abused how many hold an address FireHOL saw abusing in 30 days, IXes the exchanges their networks
-// have ports at, RPKI the verdict on the route of the first open one, Card what Red Atlas's card adds, Guide its
-// HosterGuide entry, Facts what its own pages say where they were read. Any other nil field is a source that did not
-// answer this run.
+// many of the Subnets /24 the hoster announces there Red Atlas has a verdict on, Open the sum of their open shares,
+// Closed how many Red Atlas does not find open from every Russian network, Blocked how many the Russian register holds
+// and Both how many are both, Dropped whether Spamhaus lists any, Abused how many hold an address FireHOL saw abusing in
+// 30 days, IXes the exchanges their networks have ports at, RPKI the verdict on the route of the first open one, Card
+// what Red Atlas's card adds, Guide its HosterGuide entry, Facts what its own pages say where they were read; failed
+// names the source of its subnets that did not answer. Any other nil field is a source that did not answer this run.
 type Row struct {
 	Hoster
 	Score      float64       `json:"score,omitempty"`
@@ -59,6 +59,7 @@ type Row struct {
 	Registered *Registration `json:"registered"`
 	Ping       *Ping         `json:"ping"`
 	open       []string
+	failed     string
 }
 
 // unfit is why the hoster is not ranked, empty for one fit for an exit.
@@ -66,6 +67,8 @@ func (r Row) unfit() string {
 	switch {
 	case r.Page == "":
 		return "not measured by Red Atlas"
+	case r.failed != "":
+		return r.failed + " did not answer"
 	case r.Dropped:
 		return "listed by Spamhaus DROP"
 	case r.Cut.HasCut:
@@ -158,6 +161,10 @@ func main() {
 	if err != nil {
 		log.Print(err)
 	}
+	// A run cut short leaves the last whole table the latest release.
+	if ctx.Err() != nil {
+		log.Fatal(ctx.Err())
+	}
 	if err := write(os.Args[1], fit, unfit, movers); err != nil {
 		log.Fatal(err)
 	}
@@ -176,11 +183,13 @@ func describe(ctx context.Context, h Hoster, l Lists, ix Exchanges) Row {
 	subnets, err := atlasSubnets(ctx, h.ID)
 	if err != nil {
 		log.Printf("%s: %v", h.Name, err)
+		row.failed = "Red Atlas's subnet list"
 		return row
 	}
-	located, err := locatedIn(ctx, asns(subnets), countries)
+	located, err := locatedIn(ctx, asns(subnets))
 	if err != nil {
 		log.Printf("%s: %v", h.Name, err)
+		row.failed = "RIPEstat's location"
 		return row
 	}
 	row.Subnets = slash24s(located)
@@ -241,7 +250,7 @@ func each(n, limit int, f func(int)) {
 	wg.Wait()
 }
 
-func write(folder string, fit, unfit []Row, movers Movers) error {
+func write(folder string, fit, unfit []Row, movers *Movers) error {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return err
 	}
