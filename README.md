@@ -151,20 +151,38 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
   table and the panel's database as a file.
 - **Every minute** the panel's node list: a node the panel cannot reach or whose Xray stopped, and its return, are
   told at once. The panel checks its nodes every 5 s but tells only its own bot and its web page.
+- **As Red Atlas confirms it**, a status change of an exit's subnet, from its event stream for each exit's hoster; the
+  hourly picture shows Red Atlas's verdict but leaves telling its change to the stream.
 - **Every login to the panel**, passed or failed, with the address it came from, as the panel logs it.
 
 ## Hoster table
 
-Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes
-`hosters.md` and `hosters.json` to the `hosters` branch. A hoster is judged only on its subnets that MaxMind (through
-RIPEstat) places in the Netherlands or Germany, since a hoster in several countries has most of them elsewhere. Listed
-are the hosters with at least five such subnets measured by Red Atlas and no 16 KB cut, ranked by their average place
-over six checks of equal weight: the share of those subnets open from Russia (the lower end of its 95 % interval, so a
-few subnets weigh less), Red Atlas's 7-day trend, the ping and loss from two St Petersburg home networks (the same
-probes for every hoster), the transits into Russia that carry them (RETN, Arelion and the like), and whether their
-open subnets are registered abroad, not leased and not seized (Google and other services place users by the
-registration). The price breaks ties; payment from Russia, KYC and IP change are listed. Red Atlas adds new hosters and
-re-measures subnets daily, so the table follows them.
+Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes the
+table as a release, `hosters-<date>`, with `hosters.md` and `hosters.json` attached; `releases/latest` is always
+today's. Every hoster Red Atlas or HosterGuide lists in the Netherlands or Germany is in it, judged only on its subnets
+that MaxMind (through RIPEstat) places there, since a hoster in several countries has most of them elsewhere.
+
+The sources: [Red Atlas](https://atlas.redline.ac/method/) (TLS and SSH handshakes to live addresses of every /24 from
+RIPE Atlas and Globalping probes in Russia, the 16 KB cut test from its mobile points, 30 days of history, cities),
+[HosterGuide](https://github.com/TelegaVPN/hosterguide-bench) (users' reviews, its VPN verdict, unlock and hardware
+scores, traffic policy, payment, price, promo codes and trials), RIPEstat (location, BGP neighbours, RPKI), the RIPE
+database (registration, leased or seized ranges, geofeeds), Globalping (ping and loss from St Petersburg home networks),
+PeeringDB (internet exchanges), Russia's register of blocked addresses as antifilter.download sums it up, Spamhaus DROP
+and FireHOL's abusers of the last 30 days. Where two sources tell the same fact, the score counts their agreement: a
+subnet is clean only when both Red Atlas's measure and the register find it so, and placed in the two countries by the
+share of MaxMind, the registration and the geofeed that say so.
+
+A hoster with a 16 KB cut on any network Red Atlas tried, with a subnet or network on Spamhaus DROP, measured in the two
+countries on fewer than 20 subnets or half of them (and at least five, Red Atlas's own rule for showing a share), or
+not measured by Red Atlas at all is listed under **Not ranked** with the reason. The rest get a score out of 100: each
+check spreads the day's hosters from its worst value to its best (an unknown one counts as the worst) and adds its
+weight. Opening from Russia, 36: the share of live addresses that open (18, the lower end of its 95 % interval), the
+subnets clean by both sources of blocks (9), the worst day in 30 (5), the 7-day trend (4). The path, 16: ping (8), loss
+(4), internet exchanges (4). How services see the addresses, 20: registration abroad, not leased or seized (5), location
+agreement (5), no FireHOL abusers (5), HosterGuide's unlock score where its benchmark ran (5). Routing, 6: transits
+into Russia (3), RPKI (3). Terms and users, 22: price (5), traffic policy (7), ways to pay from Russia (3), HosterGuide's
+hardware score where benchmarked (2), its users' reviews (5). HosterGuide's VPN verdict is its editors' word: shown, not
+scored.
 
 ## Bridge
 
@@ -254,7 +272,7 @@ To remove the panel: `x-ui uninstall`.
 | `lib/head.sh` | The people's client group, the shared inbounds read from the panel, a node joining and leaving the head. |
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
 | `lib/watch.sh` | The admins' messages: the hourly check from Russian networks, the morning report with the database, panel logins. |
-| `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published to the `hosters` branch by `.github/workflows/hosters.yml`. |
+| `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published as a daily release by `.github/workflows/hosters.yml`. |
 | `tests/run.sh` | The watch, a bridge's exit outbound and exit check, and `share-address` against canned answers; `.github/workflows/shell.yml` runs it on Debian 12 for every pull request that touches the scripts. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |

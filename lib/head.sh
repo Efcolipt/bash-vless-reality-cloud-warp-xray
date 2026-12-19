@@ -66,15 +66,17 @@ join_node() {
     jq -nc --arg email "$installer_client" --arg group "$users_group" '{emails: [$email], group: $group}' |
       api POST clients/groups/bulkAdd -H 'Content-Type: application/json' --data-binary @- >/dev/null
     log "Joined: inbounds $new_ids first in the subscriptions, $installer_client is the group's first member"
-    return
+  else
+    jq -nc --argjson emails "$emails" --argjson ids "$new_ids" '{emails: $emails, inboundIds: $ids}' |
+      api POST clients/bulkAttach -H 'Content-Type: application/json' --data-binary @- >/dev/null
+    # The installer's client only proved the node works; people come from the group.
+    api POST "clients/$installer_client/detach" -H 'Content-Type: application/json' --data "{\"inboundIds\":$new_ids}" >/dev/null
+    [[ "$(api GET "clients/get/$installer_client" | jq -c .inboundIds)" != "[]" ]] ||
+      api POST "clients/del/$installer_client" >/dev/null
+    log "Joined: inbounds $new_ids first in the subscriptions, $(jq length <<<"$emails") clients attached"
   fi
-  jq -nc --argjson emails "$emails" --argjson ids "$new_ids" '{emails: $emails, inboundIds: $ids}' |
-    api POST clients/bulkAttach -H 'Content-Type: application/json' --data-binary @- >/dev/null
-  # The installer's client only proved the node works; people come from the group.
-  api POST "clients/$installer_client/detach" -H 'Content-Type: application/json' --data "{\"inboundIds\":$new_ids}" >/dev/null
-  [[ "$(api GET "clients/get/$installer_client" | jq -c .inboundIds)" != "[]" ]] ||
-    api POST "clients/del/$installer_client" >/dev/null
-  log "Joined: inbounds $new_ids first in the subscriptions, $(jq length <<<"$emails") clients attached"
+  # The watch's Red Atlas stream follows the exits' subnets.
+  systemctl try-restart vpn-atlas-events.service
 }
 
 # drop_node <name>: removes the node and its inbounds from the head; the clients keep their other inbounds.
@@ -86,5 +88,6 @@ drop_node() {
   api GET inbounds/list | jq -c --argjson node "$node_id" '{ids: [.[] | select(.nodeId == $node) | .id]}' |
     api POST inbounds/bulkDel -H 'Content-Type: application/json' --data-binary @- >/dev/null
   api POST "nodes/del/$node_id" >/dev/null
+  systemctl try-restart vpn-atlas-events.service
   log "Node $name and its inbounds are off the head"
 }

@@ -12,7 +12,8 @@
 #   install.sh update-geodata                               what the nightly timer runs
 #   install.sh check-exit                                   what a bridge's exit check runs
 #   install.sh run-invite-bot                               what the invite bot service runs
-#   install.sh watch-check | watch-nodes | watch-logins     what the watch timers and service run
+#   install.sh watch-check | watch-nodes                    what the watch timers run
+#   install.sh watch-logins | watch-atlas                   what the watch services run
 set -euo pipefail
 
 root="$(dirname "$(readlink -f "$0")")"
@@ -167,5 +168,6 @@ case "${1:-}" in
   watch-check) watch_check ;;
   watch-nodes) watch_nodes ;;
   watch-logins) watch_logins ;;
+  watch-atlas) watch_atlas ;;
   *) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p}' "$0" >&2 && exit 1 ;;
 esac

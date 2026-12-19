@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -53,7 +54,7 @@ func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Pre
 			} `json:"data"`
 		}
 		query := fmt.Sprintf("https://stat.ripe.net/data/maxmind-geo-lite-announced-by-as/data.json?resource=AS%d", asn)
-		if err := getJSON(ctx, query, &body); err != nil {
+		if err := get(ctx, query, &body); err != nil {
 			return nil, err
 		}
 		for _, r := range body.Data.Resources {
@@ -66,7 +67,21 @@ func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Pre
 			}
 		}
 	}
-	return in, nil
+	// Two of the hoster's networks can announce the same prefix.
+	slices.SortFunc(in, func(a, b netip.Prefix) int { return cmp.Or(a.Addr().Compare(b.Addr()), cmp.Compare(a.Bits(), b.Bits())) })
+	return slices.Compact(in), nil
+}
+
+// slash24s counts the IPv4 /24s the prefixes cover, a prefix inside another one counted once.
+func slash24s(prefixes []netip.Prefix) int {
+	n := 0
+	for _, p := range prefixes {
+		inside := slices.ContainsFunc(prefixes, func(q netip.Prefix) bool { return q.Bits() < p.Bits() && q.Contains(p.Addr()) })
+		if p.Addr().Is4() && !inside {
+			n += 1 << max(24-p.Bits(), 0)
+		}
+	}
+	return n
 }
 
 // upstreams are the networks that carry any of these ASNs, from RIPEstat's view of BGP.
@@ -81,7 +96,7 @@ func upstreams(ctx context.Context, asns []int) ([]int, error) {
 				} `json:"neighbours"`
 			} `json:"data"`
 		}
-		if err := getJSON(ctx, fmt.Sprintf("https://stat.ripe.net/data/asn-neighbours/data.json?resource=AS%d", asn), &body); err != nil {
+		if err := get(ctx, fmt.Sprintf("https://stat.ripe.net/data/asn-neighbours/data.json?resource=AS%d", asn), &body); err != nil {
 			return nil, err
 		}
 		for _, n := range body.Data.Neighbours {
@@ -94,11 +109,49 @@ func upstreams(ctx context.Context, asns []int) ([]int, error) {
 	return slices.Compact(all), nil
 }
 
-// Registration is where subnets are registered in the RIPE database, which is where Google places their users.
+// Registration is where subnets are registered in the RIPE database, which is where Google places their users unless
+// the network publishes a geofeed: then Geofeed is the country the feed gives the first subnet, from GeofeedURL.
 type Registration struct {
-	Countries []string `json:"countries"`
-	Leased    bool     `json:"leased"`
-	Seized    bool     `json:"seized"`
+	Countries  []string `json:"countries"`
+	Leased     bool     `json:"leased"`
+	Seized     bool     `json:"seized"`
+	GeofeedURL string   `json:"geofeed_url"`
+	Geofeed    string   `json:"geofeed"`
+}
+
+var geofeedRemark = regexp.MustCompile(`(?i)^geofeed\s+(https?://\S+)`)
+
+// located is the share of the sources that place the subnets in the countries: MaxMind, which picked them, the
+// registration, and the geofeed where the network publishes one.
+func (r *Registration) located() *float64 {
+	if r == nil {
+		return nil
+	}
+	agree, sources := 1.0, 2.0
+	if !slices.ContainsFunc(r.Countries, func(c string) bool { return !slices.Contains(countries, c) }) {
+		agree++
+	}
+	if r.GeofeedURL != "" {
+		sources++
+		if slices.Contains(countries, r.Geofeed) {
+			agree++
+		}
+	}
+	return value(agree / sources)
+}
+
+// geofeedCell is the country the geofeed gives, "none" without a feed.
+func (r *Registration) geofeedCell() string {
+	switch {
+	case r == nil:
+		return "?"
+	case r.GeofeedURL == "":
+		return "none"
+	case r.Geofeed == "":
+		return "not listed"
+	default:
+		return r.Geofeed
+	}
 }
 
 // abroad is a registration Google and other services take for abroad: no subnet registered in Russia, leased or seized.
@@ -145,7 +198,7 @@ func registration(ctx context.Context, nets []string) (Registration, error) {
 			} `json:"objects"`
 		}
 		query := "https://rest.db.ripe.net/search.json?flags=no-referenced&type-filter=inetnum&query-string=" + url.QueryEscape(net)
-		if err := getJSON(ctx, query, &body); err != nil {
+		if err := get(ctx, query, &body); err != nil {
 			return Registration{}, err
 		}
 		for _, o := range body.Objects.Object {
@@ -159,6 +212,12 @@ func registration(ctx context.Context, nets []string) (Registration, error) {
 				case "netname":
 					reg.Leased = reg.Leased || leasedNet.MatchString(a.Value)
 					reg.Seized = reg.Seized || seizedNet.MatchString(a.Value)
+				case "geofeed":
+					reg.GeofeedURL = cmp.Or(reg.GeofeedURL, a.Value)
+				case "remarks":
+					if m := geofeedRemark.FindStringSubmatch(a.Value); m != nil {
+						reg.GeofeedURL = cmp.Or(reg.GeofeedURL, m[1])
+					}
 				}
 			}
 		}
@@ -168,5 +227,58 @@ func registration(ctx context.Context, nets []string) (Registration, error) {
 	}
 	slices.Sort(reg.Countries)
 	reg.Countries = slices.Compact(reg.Countries)
+	if reg.GeofeedURL != "" {
+		// A feed that refuses this runner may still serve Google, so it does not count as a source either way.
+		country, err := geofeedCountry(ctx, reg.GeofeedURL, nets[0])
+		if err != nil {
+			log.Printf("%s: %v", reg.GeofeedURL, err)
+			reg.GeofeedURL = ""
+		}
+		reg.Geofeed = country
+	}
 	return reg, nil
+}
+
+// geofeedCountry is the country an RFC 8805 feed gives the subnet: lines of "prefix,country,region,city,".
+func geofeedCountry(ctx context.Context, url, subnet string) (string, error) {
+	addr, err := netip.ParseAddr(subnet)
+	if err != nil {
+		return "", err
+	}
+	var feed []byte
+	if err := get(ctx, url, &feed); err != nil {
+		return "", err
+	}
+	for line := range strings.Lines(string(feed)) {
+		fields := strings.Split(strings.TrimSpace(line), ",")
+		if prefix, err := netip.ParsePrefix(fields[0]); err == nil && len(fields) > 1 && prefix.Contains(addr) {
+			return fields[1], nil
+		}
+	}
+	return "", nil
+}
+
+// rpki is RPKI's verdict on the route that carries the subnet: valid, invalid, or unknown where no ROA covers it.
+func rpki(ctx context.Context, subnet string) (string, error) {
+	var route struct {
+		Data struct {
+			Prefix string   `json:"prefix"`
+			ASNs   []string `json:"asns"`
+		} `json:"data"`
+	}
+	if err := get(ctx, "https://stat.ripe.net/data/network-info/data.json?resource="+subnet, &route); err != nil {
+		return "", err
+	}
+	if route.Data.Prefix == "" || len(route.Data.ASNs) == 0 {
+		return "", fmt.Errorf("%s is not announced", subnet)
+	}
+	var verdict struct {
+		Data struct {
+			Status string `json:"status"`
+		} `json:"data"`
+	}
+	query := fmt.Sprintf("https://stat.ripe.net/data/rpki-validation/data.json?resource=AS%s&prefix=%s",
+		route.Data.ASNs[0], route.Data.Prefix)
+	err := get(ctx, query, &verdict)
+	return verdict.Data.Status, err
 }
