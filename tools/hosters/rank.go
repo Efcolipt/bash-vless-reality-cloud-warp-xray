@@ -13,8 +13,8 @@ type check struct {
 	value  func(Row) *float64
 }
 
-// checks out of 100: 41 for opening from Russia and staying open, 16 for the path from Russia, 20 for how services see
-// the addresses, 6 for the routing, 17 for the hoster's terms and 5 for what its users and benchmarks say.
+// checks out of 100: 36 for opening from Russia and staying open, 16 for the path from Russia, 20 for how services see
+// the addresses, 6 for the routing and 22 for the hoster's terms and what its users and benchmarks say.
 var checks = []check{
 	{18, func(r Row) *float64 { return value(r.openShare()) }},
 	{9, func(r Row) *float64 { return value(r.clean()) }},
@@ -51,9 +51,8 @@ var checks = []check{
 		return map[string]*float64{"valid": value(1), "unknown": value(0.5), "invalid": value(0)}[r.RPKI]
 	}},
 	{5, func(r Row) *float64 { return lower(r.price()) }},
-	{5, func(r Row) *float64 { return r.Guide.traffic() }},
+	{7, func(r Row) *float64 { return r.Guide.traffic() }},
 	{3, func(r Row) *float64 { return r.payable() }},
-	{2, func(r Row) *float64 { return r.Guide.vpnReady() }},
 	{2, func(r Row) *float64 { return r.Guide.hardware() }},
 	{5, func(r Row) *float64 { return r.Guide.reviews() }},
 }

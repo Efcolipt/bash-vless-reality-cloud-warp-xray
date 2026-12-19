@@ -174,12 +174,13 @@ A hoster with a 16 KB cut on any network Red Atlas tried, with a subnet or netwo
 countries on fewer than 20 subnets or half of them (and at least five, Red Atlas's own rule for showing a share), or
 not measured by Red Atlas at all is listed under **Not ranked** with the reason. The rest get a score out of 100: each
 check spreads the day's hosters from its worst value to its best (an unknown one counts as the worst) and adds its
-weight. Opening from Russia, 41: the share of live addresses that open (18, the lower end of its 95 % interval), the
+weight. Opening from Russia, 36: the share of live addresses that open (18, the lower end of its 95 % interval), the
 subnets clean by both sources of blocks (9), the worst day in 30 (5), the 7-day trend (4). The path, 16: ping (8), loss
 (4), internet exchanges (4). How services see the addresses, 20: registration abroad, not leased or seized (5), location
-agreement (5), no FireHOL abusers (5), HosterGuide's unlock score (5). Routing, 6: transits into Russia (3), RPKI (3).
-Terms and users, 22: price (5), traffic policy (5), ways to pay from Russia (3), HosterGuide's VPN verdict (2) and
-hardware score (2), its users' reviews (5).
+agreement (5), no FireHOL abusers (5), HosterGuide's unlock score where its benchmark ran (5). Routing, 6: transits
+into Russia (3), RPKI (3). Terms and users, 22: price (5), traffic policy (7), ways to pay from Russia (3), HosterGuide's
+hardware score where benchmarked (2), its users' reviews (5). HosterGuide's VPN verdict is its editors' word: shown, not
+scored.
 
 ## Bridge
 

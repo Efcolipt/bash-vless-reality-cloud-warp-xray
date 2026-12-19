@@ -26,7 +26,7 @@ home networks), [PeeringDB](https://www.peeringdb.com) (internet exchanges), Rus
 own rule for a share), with no 16 KB cut on any network it tried and nothing on Spamhaus DROP. Their **Score** out of 100
 spreads the day's hosters from the worst to the best value of each check, an unknown value counting as the worst:
 
-- opening from Russia, 41: 18 **Open**, the share of live addresses that open, a subnet that only some Russian
+- opening from Russia, 36: 18 **Open**, the share of live addresses that open, a subnet that only some Russian
   networks open counting by their share, at the lower end of its 95 %% interval so a few subnets weigh less; 9 the
   share of subnets clean by both sources of blocks, Red Atlas's measure and the register (**Blocks**: closed by
   measure, in the register, both); 5 **Stability**, the hoster's worst day in Red Atlas's last 30; 4 its **7 days** trend;
@@ -34,11 +34,13 @@ spreads the day's hosters from the worst to the best value of each check, an unk
   hoster; 4 the internet exchanges its networks are at (**IX**);
 - how services see the addresses, 20: 5 open subnets **Registered** abroad, not leased and not seized; 5 the share of
   MaxMind, the registration and the **Geofeed** that place them in the two countries; 5 the share of subnets without an
-  address FireHOL saw abusing (**Abuse**); 5 HosterGuide's score for unlocking services (**Unlock**);
+  address FireHOL saw abusing (**Abuse**); 5 HosterGuide's score for unlocking services (**Unlock**), only where its
+  benchmark ran on the hoster's servers;
 - routing, 6: 3 the transits into Russia among the **Upstreams**; 3 **RPKI** valid (unknown counts half);
-- terms and users, 22: 5 the **Price**, Red Atlas's or HosterGuide's; 5 the **Traffic** policy, from no limit to a hard
-  cap; 3 the ways to pay from Russia either source found; 2 HosterGuide's **VPN ok**; 2 its **Hardware** score; 5 its
-  users' **Reviews** (the lower end of the interval again).
+- terms and users, 22: 5 the **Price**, Red Atlas's or HosterGuide's; 7 the **Traffic** policy, from no limit to a hard
+  cap; 3 the ways to pay from Russia either source found; 2 HosterGuide's **Hardware** score where benchmarked; 5 its
+  users' **Reviews** (the lower end of the interval again). HosterGuide's **VPN ok** is its editors' word, shown and not
+  scored.
 
 **Mobile** is Red Atlas's 16 KB test per mobile operator, addresses cut of those tried, and the day of the last test.
 **?** is a source that did not answer this run.

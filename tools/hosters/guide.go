@@ -8,9 +8,10 @@ import (
 	"strings"
 )
 
-// Guide is a hoster in HosterGuide's open table (github.com/TelegaVPN/hosterguide-bench): its users' reviews, its own
-// verdict on running a VPN there, its scores for unlocking services and for the hardware, its traffic policy, payment,
-// price, promo code and trial. Its Russian reachability is Red Atlas's, so it is not taken twice.
+// Guide is a hoster in HosterGuide's open table (github.com/TelegaVPN/hosterguide-bench): its users' reviews, its scores
+// for unlocking services and for the hardware, its traffic policy, payment, price, promo code and trial, and its editors'
+// verdict on running a VPN there, shown but not scored as nothing measures it. Its Russian reachability is Red Atlas's,
+// so it is not taken twice.
 type Guide struct {
 	Name        string   `json:"name"`
 	Site        string   `json:"website_url"`
@@ -29,8 +30,11 @@ type Guide struct {
 	Hourly      *bool    `json:"hourly_billing"`
 	IPChange    string   `json:"ip_change_policy"`
 	Scores      struct {
-		IPUnlock *float64 `json:"ip_unlock_quality"`
-		Hardware *float64 `json:"hardware"`
+		IPUnlock  *float64 `json:"ip_unlock_quality"`
+		Hardware  *float64 `json:"hardware"`
+		Lab       int      `json:"lab_runs"`
+		Telegram  int      `json:"telegram_runs"`
+		Community int      `json:"community_runs"`
 	} `json:"score_breakdown"`
 	Features struct {
 		RedAtlas *struct {
@@ -87,29 +91,24 @@ func (g *Guide) reviews() *float64 {
 	return value(wilson((*g.Rating-1)/4, float64(g.Reviews)))
 }
 
-func (g *Guide) vpnReady() *float64 {
-	switch {
-	case g == nil || g.VPNReady == nil:
-		return nil
-	case *g.VPNReady:
-		return value(1)
-	default:
-		return value(0)
-	}
-}
-
+// unlock and hardware are HosterGuide's scores where its bench.sh ran on the hoster's servers; elsewhere they hold the
+// same default for every hoster, which says nothing.
 func (g *Guide) unlock() *float64 {
-	if g == nil {
+	if !g.benched() {
 		return nil
 	}
 	return g.Scores.IPUnlock
 }
 
 func (g *Guide) hardware() *float64 {
-	if g == nil {
+	if !g.benched() {
 		return nil
 	}
 	return g.Scores.Hardware
+}
+
+func (g *Guide) benched() bool {
+	return g != nil && g.Scores.Lab+g.Scores.Telegram+g.Scores.Community > 0
 }
 
 // termsCell is the promo code, the trial, whether an IPv4 address comes with the plan, and the year the hoster began.
