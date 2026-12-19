@@ -1,0 +1,27 @@
+name: shell
+
+on:
+  pull_request:
+    paths:
+      - install.sh
+      - lib/**
+      - config/xray-template.json
+      - tests/**
+      - .github/workflows/shell.yml
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Debian 12 has the head's bash 5.2 and jq 1.6.
+    container: debian:12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install jq
+        run: apt-get update -q && apt-get install -y -q jq
+      - uses: actions/checkout@v4
+      - name: Syntax
+        run: for file in install.sh lib/*.sh tests/*.sh; do bash -n "$file"; done
+      - name: Run against canned answers
+        run: bash tests/run.sh

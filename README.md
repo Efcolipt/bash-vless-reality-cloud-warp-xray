@@ -253,6 +253,7 @@ To remove the panel: `x-ui uninstall`.
 | `lib/invite.sh` | The head's invite bot: one shared Telegram link that gives each person a subscription of their own. |
 | `lib/watch.sh` | The admins' messages: the hourly check from Russian networks, the morning report with the database, panel logins. |
 | `tools/hosters/` | Go command: the daily table of hosters in the Netherlands and Germany, published to the `hosters` branch by `.github/workflows/hosters.yml`. |
+| `tests/run.sh` | The watch, a bridge's exit outbound and exit check, and `share-address` against canned answers; `.github/workflows/shell.yml` runs it on Debian 12 for every pull request that touches the scripts. |
 | `lib/system.sh` | Packages, kernel tuning, SSH, firewall, fail2ban, the Telegram Bot API call. |
 | `lib/panel.sh` | 3x-ui install and API: Xray core, WARP or bridge routing, inbounds, subscription, geodata, share address. |
 | `lib/decoy.sh` | Caddy decoy site for self-steal REALITY. |

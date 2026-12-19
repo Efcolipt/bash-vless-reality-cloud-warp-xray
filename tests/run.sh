@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# The hourly watch, a bridge's exit outbound and exit check, and share-address against canned answers of the panel,
+# Globalping, Red Atlas and the register. CI runs it on Debian 12, whose bash 5.2 and jq 1.6 the head has.
+set -euo pipefail
+trap 'echo "tests/run.sh: failed at line $LINENO" >&2' ERR
+
+root="$(dirname "$(dirname "$(readlink -f "$0")")")"
+for lib in system panel monitor head invite watch; do
+  # shellcheck source=/dev/null
+  source "$root/lib/$lib.sh"
+done
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# equal <what> <expected> <actual>
+equal() {
+  [[ "$2" != "$3" ]] || return 0
+  printf '%s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3" >&2
+  exit 1
+}
+
+load_panel() { :; }
+sleep() { :; }
+date() { echo 12; }
+reply() { echo "$1" >>"$work/told"; }
+telegram() { echo "$6" >"$work/telegram"; }
+
+# The canned answers are named apart from the locals of the functions that ask for them, which a stub would read.
+panel=https://head.example.com:2053/secret
+panel_settings='{"subPort":2096,"tgBotChatId":"100, 200:5"}'
+panel_clients='[
+  {"email":"anna","group":"users","inboundIds":[1,2,3],"enable":true,"expiryTime":1768478400000},
+  {"email":"boris","group":"users","inboundIds":[1,2,3],"enable":false,"expiryTime":0},
+  {"email":"admin","group":"","inboundIds":[],"enable":true,"expiryTime":0}]'
+panel_inbounds='[
+  {"id":1,"enable":true,"nodeId":7,"shareAddr":"203.0.113.5",
+    "streamSettings":{"realitySettings":{"serverNames":["de.example.com"]}}},
+  {"id":2,"enable":true,"nodeId":7,"shareAddr":"203.0.113.5",
+    "streamSettings":{"tlsSettings":{"serverName":"de.example.com"}}},
+  {"id":3,"enable":true,"nodeId":8,"shareAddr":"203.0.113.9",
+    "streamSettings":{"realitySettings":{"serverNames":["cdn.nl.example.org"]}}}]'
+exit_answer=""
+atlas_down=""
+
+# api: the panel. An inbound update and an exit probe are written down as they were asked.
+api() {
+  case "$1 $2" in
+    "POST setting/all") echo "$panel_settings" ;;
+    "GET clients/list") echo "$panel_clients" ;;
+    "GET inbounds/list") echo "$panel_inbounds" ;;
+    "GET nodes/list")
+      echo '[{"id":7,"name":"de02","status":"online","xrayState":"running"},
+        {"id":8,"name":"nl02","status":"offline","xrayState":"running"}]'
+      ;;
+    "POST clients/onlines") echo '["anna"]' ;;
+    "GET server/status") echo '{"mem":{"current":1,"total":4},"disk":{"current":1,"total":2}}' ;;
+    "POST inbounds/update/"*) echo "$2 $(cat)" >>"$work/updates" ;;
+    "POST xray/update") echo "${4#xraySetting=}" >"$work/xray" ;;
+    "POST xray/") echo '"{\"xraySetting\":{\"outbounds\":[{\"tag\":\"exit\"},{\"tag\":\"direct\"}]}}"' ;;
+    "POST xray/testOutbound")
+      printf '%s\n' "$4" "$6" >"$work/probe"
+      echo "$exit_answer"
+      ;;
+    *)
+      echo "unexpected panel call: $*" >&2
+      return 1
+      ;;
+  esac
+}
+
+# curl: Globalping, Red Atlas and the register. A measurement is still running the first time it is looked at.
+curl() {
+  local url="${!#}" id
+  case "$url" in
+    https://api.globalping.io/v1/measurements)
+      while [[ "$1" != --data-binary ]]; do shift; done
+      echo "$2" >>"$work/measurements"
+      jq -c '{id: "\(.type)-\(.target)"}' <<<"$2"
+      ;;
+    https://api.globalping.io/v1/measurements/*)
+      id="${url##*/}"
+      if [[ ! -e "$work/seen-$id" ]]; then
+        : >"$work/seen-$id"
+        echo '{"status":"in-progress"}'
+      elif [[ "$id" == http-* ]]; then
+        echo "{\"id\":\"$id\",\"status\":\"finished\",\"results\":[
+          {\"probe\":{\"asn\":12389},\"result\":{\"status\":\"finished\"}},
+          {\"probe\":{\"asn\":8359},\"result\":{\"status\":\"finished\"}},
+          {\"probe\":{\"asn\":8359},\"result\":{\"status\":\"failed\"}},
+          {\"probe\":{\"asn\":3216},\"result\":{\"status\":\"failed\"}},
+          {\"probe\":{\"asn\":99999},\"result\":{\"status\":\"failed\"}}]}"
+      else
+        echo '{"status":"finished","results":[{"result":{"stats":{"avg":10,"loss":0}}},
+          {"result":{"stats":{"avg":15,"loss":10}}},{"result":{"stats":{"avg":null,"loss":100}}}]}'
+      fi
+      ;;
+    https://atlas.redline.ac/api/v1/ip/203.0.113.5) echo '{"subnet":{"status":"partial","hoster_id":"h1"}}' ;;
+    https://atlas.redline.ac/api/v1/ip/203.0.113.9) [[ -z "$atlas_down" ]] && echo '{"subnet":null}' ;;
+    https://atlas.redline.ac/api/v1/hosters)
+      echo '{"hosters":[{"id":"h2","name":"Other","cut":{"has_cut":false}},{"id":"h1","name":"Hoster One",
+        "cut":{"has_cut":true,"nets":[{"operator":"МТС","cut":2},{"operator":"МегаФон","cut":0}]}}]}'
+      ;;
+    "$watch_register") printf '%s\n' domain:other.test domain:example.org domain:de.example.com.evil ;;
+    *)
+      echo "unexpected request: $url" >&2
+      return 1
+      ;;
+  esac
+}
+
+# The hourly watch: every fact, the requests to Globalping, and the admins told once per change.
+watch_state="$work/state"
+closed='"closed":["Билайн","AS99999"]'
+now='"now":{"ms":12.5,"loss":5}'
+expected='[{"kind":"exit","node":"de02","down":null,'"$closed"',"lossy":true,"atlas":"partial","hoster":"h1",'"$now"'}'
+expected+=',{"kind":"exit","node":"nl02","down":"нет связи с панелью",'"$closed"',"lossy":true,"atlas":null,'
+expected+='"hoster":null,'"$now"'},{"kind":"subscription",'"$closed"'}'
+expected+=',{"kind":"mobile","hosters":[{"name":"Hoster One","cut":["МТС"]}]}'
+expected+=',{"kind":"register","listed":["example.org"]}'
+expected+=',{"kind":"panel","ends":["anna до 15.01"],"off":["boris"],"now":{"online":1,"ram":25,"disk":50}}]'
+
+watch_check
+equal "the facts" "$expected" "$picture_facts"
+equal "the state" "$(jq -c 'map(del(.now))' <<<"$expected")" "$(<"$watch_state")"
+equal "the admins told" $'100\n200' "$(<"$work/told")"
+equal "the picture's lines" 7 "$(picture_text | wc -l)"
+[[ "$(picture_text)" == *"<b>de02</b> · закрыт: Билайн, AS99999 · пинг 13 мс · потери 5% · Red Atlas: не из всех сетей"* ]] ||
+  equal "the picture" "de02 closed on Beeline with its ping, loss and Red Atlas verdict" "$(picture_text)"
+equal "the reach request" '["http","203.0.113.5","HTTPS",443,10,{"magic":"AS12389","limit":2},1801]' \
+  "$(sed -n 1p "$work/measurements" | jq -c '[.type, .target, .measurementOptions.protocol, .measurementOptions.port,
+    (.locations | length), .locations[0], (.measurementOptions.request.path | length)]')"
+equal "the ping request" \
+  '{"type":"ping","target":"203.0.113.5","locations":"http-203.0.113.5","measurementOptions":{"packets":10}}' \
+  "$(sed -n 2p "$work/measurements")"
+equal "the subscription request" '["head.example.com",2096]' \
+  "$(sed -n 5p "$work/measurements" | jq -c '[.target, .measurementOptions.port]')"
+
+watch_check
+equal "nothing told without a change" $'100\n200' "$(<"$work/told")"
+
+atlas_down=1
+watch_check
+equal "nothing told with a source down" $'100\n200' "$(<"$work/told")"
+equal "the exit not checked" '{"kind":"exit","node":"nl02","failed":true}' "$(jq -c '.[1]' <<<"$picture_facts")"
+equal "the state kept" "$(jq -c 'map(del(.now))' <<<"$expected")" "$(<"$watch_state")"
+
+# A bridge's exit outbound from the exit's link; an empty fingerprint falls back to firefox.
+expected='{"tag":"exit","protocol":"vless","settings":{"vnext":[{"address":"203.0.113.7","port":443,"users":['
+expected+='{"id":"11111111-2222-3333-4444-555555555555","encryption":"none","flow":"xtls-rprx-vision"}]}]},'
+expected+='"streamSettings":{"network":"tcp","security":"reality","realitySettings":{"serverName":"de.example.com",'
+expected+='"fingerprint":"firefox","publicKey":"KEY","shortId":"abcd","spiderX":"/"}}}'
+configure_bridge "vless://11111111-2222-3333-4444-555555555555@203.0.113.7:443?type=tcp&security=reality&pbk=KEY&fp=\
+&sni=de.example.com&sid=abcd&spx=%2F&flow=xtls-rprx-vision#exit"
+equal "the exit outbound" "$expected" "$(jq -c '.outbounds[0]' "$work/xray")"
+
+# A bridge's exit check: silent while the exit answers, one message when that changes.
+exit_state="$work/exit"
+TELEGRAM_BOT_TOKEN=token
+TELEGRAM_CHAT_ID=1
+exit_answer='{"success":true,"delay":42}'
+check_exit
+equal "the exit probe" $'outbound={"tag":"exit"}\nallOutbounds=[{"tag":"exit"},{"tag":"direct"}]' "$(<"$work/probe")"
+[[ ! -e "$exit_state" && ! -e "$work/telegram" ]] ||
+  equal "an exit that answers" "no state and no message" "a state or a message"
+exit_answer='{"success":false,"error":"timeout"}'
+check_exit
+equal "the exit's state" down "$(<"$exit_state")"
+[[ "$(<"$work/telegram")" == *" $(hostname -s): the exit does not answer (timeout)" ]] ||
+  equal "the exit's message" "the exit does not answer (timeout)" "$(<"$work/telegram")"
+exit_answer='{"success":true,"delay":42}'
+check_exit
+equal "the exit's state" up "$(<"$exit_state")"
+[[ "$(<"$work/telegram")" == *" $(hostname -s): the exit answers again (42 ms)" ]] ||
+  equal "the exit's message" "the exit answers again (42 ms)" "$(<"$work/telegram")"
+
+# share-address: every inbound on the old address, one without a remark too.
+panel_inbounds='[{"id":4,"remark":"A","shareAddr":"203.0.113.5"},{"id":5,"remark":"","shareAddr":"203.0.113.5"},
+  {"id":6,"remark":"C","shareAddr":"203.0.113.6"}]'
+equal "share-address" $'inbound 4 (A): 203.0.113.5 -> 203.0.113.8\ninbound 5 (): 203.0.113.5 -> 203.0.113.8' \
+  "$(share_address 203.0.113.5 203.0.113.8)"
+expected='inbounds/update/4 {"id":4,"remark":"A","shareAddr":"203.0.113.8"}'
+expected+=$'\n''inbounds/update/5 {"id":5,"remark":"","shareAddr":"203.0.113.8"}'
+equal "the inbounds moved" "$expected" "$(<"$work/updates")"
+
+echo ok
