@@ -5,15 +5,19 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"slices"
 	"strings"
 	"time"
 )
 
-// stPetersburgHomes are the probes every hoster is pinged from: Globalping gives an anonymous caller 250 probe results
-// an hour, and two for each of ~80 hosters, with a second address for the ones whose first stays silent, fit in it.
+// stPetersburgHomes are the probes every hoster is pinged from, two for each hoster with a second address for the ones
+// whose first stays silent.
 var stPetersburgHomes = []map[string]any{{"magic": "Saint Petersburg+eyeball-network", "limit": 2}}
 
+// globalpingToken is the repository's GLOBALPING_TOKEN secret: Globalping counts an anonymous caller's 250 results an
+// hour by address, and GitHub's runners share theirs with every other job, so without it a day's pings can be refused.
+var globalpingToken = os.Getenv("GLOBALPING_TOKEN")
 // Ping is the round trip and loss from St Petersburg home networks to an open subnet of the hoster in the countries,
 // the median over the probes that answered.
 type Ping struct {
@@ -93,7 +97,7 @@ func ping(ctx context.Context, target string, probes any) (*Ping, string, error)
 	var created struct {
 		ID string `json:"id"`
 	}
-	err := request{method: "POST", url: "https://api.globalping.io/v1/measurements", body: map[string]any{
+	err := request{method: "POST", url: "https://api.globalping.io/v1/measurements", token: globalpingToken, body: map[string]any{
 		"type": "ping", "target": target, "locations": probes,
 		"measurementOptions": map[string]any{"packets": 10},
 	}}.do(ctx, &created)

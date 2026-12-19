@@ -158,7 +158,8 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
 ## Hoster table
 
 Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes the
-table as a release, `hosters-<date>`, with `hosters.md` and `hosters.json` attached; `releases/latest` is always
+table as a release (with a `GLOBALPING_TOKEN` repository secret from a free Globalping account, the pings count
+against that account instead of the runner's shared address), `hosters-<date>`, with `hosters.md` and `hosters.json` attached; `releases/latest` is always
 today's. Every hoster Red Atlas or HosterGuide lists in the Netherlands or Germany is in it, judged only on its subnets
 that MaxMind (through RIPEstat) places there, since a hoster in several countries has most of them elsewhere.
 

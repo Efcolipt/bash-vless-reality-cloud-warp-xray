@@ -25,6 +25,8 @@ jobs:
         run: go vet ./...
       - name: Build the table
         working-directory: tools/hosters
+        env:
+          GLOBALPING_TOKEN: ${{ secrets.GLOBALPING_TOKEN }}
         run: go run . "$RUNNER_TEMP/table"
       - name: Show the table
         run: head -n 30 "$RUNNER_TEMP/table/hosters.md"

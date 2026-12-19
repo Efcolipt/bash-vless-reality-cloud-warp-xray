@@ -22,12 +22,14 @@ type tooMany struct {
 
 func (e tooMany) Error() string { return e.url + ": 429 Too Many Requests" }
 
-// request is one call to a public API; pace, when set, holds each attempt to the API's rate.
+// request is one call to a public API; pace, when set, holds each attempt to the API's rate, and token, when set, goes
+// as a bearer token.
 type request struct {
 	method string
 	url    string
 	body   any
 	pace   func(context.Context) error
+	token  string
 }
 
 // do decodes the answer into v, trying three times: the sources are public services that stall now and then, and a
@@ -78,6 +80,9 @@ func (r request) once(ctx context.Context, v any) error {
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if r.token != "" {
+		req.Header.Set("Authorization", "Bearer "+r.token)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
