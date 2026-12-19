@@ -232,13 +232,17 @@ ping_from_russia() {
 # watch_logins: tells the admins of every login to the panel as the panel logs it, from where and whether it passed.
 # The wording is 3x-ui v3.11.0's (internal/web/controller/index.go): a new panel version is checked against it.
 watch_logins() {
-  local line text pattern='(logged in successfully|failed login):.*IP="([^"]*)"'
+  local line text pattern='(logged in successfully|failed login):.*IP="([^"]*)"(, reason="([^"]*)")?(, blocked_until=)?'
   load_panel
   journalctl -u x-ui -f -n 0 -o cat | while read -r line; do
     [[ "$line" =~ $pattern ]] || continue
+    # The panel locks an address out after a few failures and logs every try it then refuses: the lock was told.
+    [[ "${BASH_REMATCH[4]}" != "too many failed attempts" ]] || continue
     text="🔑 Вход в панель"
     [[ "${BASH_REMATCH[1]}" != failed* ]] || text="🚫 Неудачный вход в панель"
-    tell_admins "$(api POST setting/all)" "$text · ${BASH_REMATCH[2]}" || :
+    [[ -z "${BASH_REMATCH[5]}" ]] || text+=", адрес заблокирован панелью"
+    # The address comes from request headers, so it is escaped for the message's HTML.
+    tell_admins "$(api POST setting/all)" "$text · $(jq -rn --arg ip "${BASH_REMATCH[2]}" '$ip | @html')" || :
   done
 }
 

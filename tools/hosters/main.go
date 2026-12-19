@@ -110,6 +110,10 @@ func describe(ctx context.Context, h Hoster) Row {
 	} else {
 		row.Upstreams = up
 	}
+	// No open subnet leaves the registration unknown: an empty one would pass for abroad.
+	if len(row.open) == 0 {
+		return row
+	}
 	if reg, err := registration(ctx, row.open); err != nil {
 		log.Printf("%s: %v", h.Name, err)
 	} else {

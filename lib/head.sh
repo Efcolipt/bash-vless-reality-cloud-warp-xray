@@ -26,6 +26,9 @@ join_node() {
   host="${rest%%:*}" rest="${rest#*:}"
   port="${rest%%/*}" base="/${rest#*/}"
   address="$(resolve_ipv4 "$host")" || die "$host does not resolve."
+  # A second join would add the node twice and shift the others' order again.
+  ! api GET nodes/list | jq -e --arg name "${host%%.*}" 'any(.[]; .name == $name)' >/dev/null ||
+    die "Node ${host%%.*} is on the head already: drop-node it first."
   expected="$(panel="${node_url%/}" XUI_API_TOKEN="$node_token" api GET inbounds/list | jq length)"
   log "Node ${host%%.*} ($address), $expected inbounds"
   node_id="$(jq -nc --arg name "${host%%.*}" --arg host "$host" --argjson port "$port" --arg base "${base%/}/" \

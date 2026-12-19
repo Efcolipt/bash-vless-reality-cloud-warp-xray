@@ -163,6 +163,9 @@ func registration(ctx context.Context, nets []string) (Registration, error) {
 			}
 		}
 	}
+	if len(reg.Countries) == 0 {
+		return Registration{}, fmt.Errorf("the RIPE database has no inetnum for %s", strings.Join(nets, ", "))
+	}
 	slices.Sort(reg.Countries)
 	reg.Countries = slices.Compact(reg.Countries)
 	return reg, nil
