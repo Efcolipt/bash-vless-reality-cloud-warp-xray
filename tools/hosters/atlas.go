@@ -72,62 +72,32 @@ type Cut struct {
 }
 
 // candidate is a hoster abroad in one of the countries.
-func (h Hoster) candidate() bool {
-	return h.Abroad && slices.ContainsFunc(h.Countries, func(c string) bool { return slices.Contains(countries, c) })
-}
+func (h Hoster) candidate() bool { return h.Abroad && slices.ContainsFunc(h.Countries, inCountries) }
 
-// priceCell is the cheapest plan in the hoster's currency and in rubles.
-func (h Hoster) priceCell() string {
-	var parts []string
-	if h.Price != nil && h.Price.Amount > 0 {
-		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", h.Price.Amount, h.Price.Currency, h.Price.Plan)))
-	}
-	if h.PriceRub != nil {
-		parts = append(parts, fmt.Sprintf("%.0f ₽", *h.PriceRub))
-	}
-	return cell(strings.Join(parts, ", "))
-}
+func inCountries(c string) bool { return slices.Contains(countries, c) }
 
-// payable counts the ways to pay from Russia Red Atlas found, nil where it found none of them either way.
-func (h Hoster) payable() *float64 {
-	known, ways := false, 0.0
-	for _, raw := range []json.RawMessage{h.SBP, h.CardRu, h.Crypto} {
-		if a := answer(raw); a != "" {
-			known = true
-			if a != "no" {
-				ways++
+// stability is the lowest daily share of the hoster's measured subnets that opened from Russia in Red Atlas's last 30
+// days, over all of its subnets: a ban wave shows in it after the week's trend has forgotten it.
+func stability(ctx context.Context, id string) (*float64, error) {
+	var card struct {
+		History []struct {
+			Measured int `json:"measured"`
+			Open     int `json:"open"`
+		} `json:"history"`
+	}
+	if err := atlasGet(ctx, "/hosters/"+id, &card); err != nil {
+		return nil, err
+	}
+	var lowest *float64
+	for _, day := range card.History {
+		if day.Measured > 0 {
+			share := float64(day.Open) / float64(day.Measured)
+			if lowest == nil || share < *lowest {
+				lowest = &share
 			}
 		}
 	}
-	if !known {
-		return nil
-	}
-	return &ways
-}
-
-// payments lists the ways to pay from Russia Red Atlas found, with its note where it left one; empty where it found
-// none of them either way.
-func (h Hoster) payments() string {
-	known := false
-	var ways []string
-	for _, way := range []struct {
-		name   string
-		answer json.RawMessage
-	}{{"SBP", h.SBP}, {"RU card", h.CardRu}, {"foreign card", h.CardForeign}, {"crypto", h.Crypto}} {
-		switch a := answer(way.answer); a {
-		case "":
-		case "no":
-			known = true
-		case "yes":
-			known, ways = true, append(ways, way.name)
-		default:
-			known, ways = true, append(ways, way.name+" ("+a+")")
-		}
-	}
-	if known && len(ways) == 0 {
-		return "none"
-	}
-	return strings.Join(ways, ", ")
+	return lowest, nil
 }
 
 // cell is the 16 KB test per mobile operator: addresses cut of those tried.

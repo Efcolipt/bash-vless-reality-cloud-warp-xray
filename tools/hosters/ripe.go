@@ -67,7 +67,21 @@ func locatedIn(ctx context.Context, asns []int, countries []string) ([]netip.Pre
 			}
 		}
 	}
-	return in, nil
+	// Two of the hoster's networks can announce the same prefix.
+	slices.SortFunc(in, func(a, b netip.Prefix) int { return cmp.Or(a.Addr().Compare(b.Addr()), cmp.Compare(a.Bits(), b.Bits())) })
+	return slices.Compact(in), nil
+}
+
+// slash24s counts the IPv4 /24s the prefixes cover, a prefix inside another one counted once.
+func slash24s(prefixes []netip.Prefix) int {
+	n := 0
+	for _, p := range prefixes {
+		inside := slices.ContainsFunc(prefixes, func(q netip.Prefix) bool { return q.Bits() < p.Bits() && q.Contains(p.Addr()) })
+		if p.Addr().Is4() && !inside {
+			n += 1 << max(24-p.Bits(), 0)
+		}
+	}
+	return n
 }
 
 // upstreams are the networks that carry any of these ASNs, from RIPEstat's view of BGP.
@@ -107,19 +121,23 @@ type Registration struct {
 
 var geofeedRemark = regexp.MustCompile(`(?i)^geofeed\s+(https?://\S+)`)
 
-// placed is how Google will place the users: 1 where the geofeed puts the subnet in the countries, 0 where it puts it
-// elsewhere, ½ where there is no feed and Google guesses.
-func (r *Registration) placed() *float64 {
-	switch {
-	case r == nil:
+// located is the share of the sources that place the subnets in the countries: MaxMind, which picked them, the
+// registration, and the geofeed where the network publishes one.
+func (r *Registration) located() *float64 {
+	if r == nil {
 		return nil
-	case r.GeofeedURL == "":
-		return value(0.5)
-	case slices.Contains(countries, r.Geofeed):
-		return value(1)
-	default:
-		return value(0)
 	}
+	agree, sources := 1.0, 2.0
+	if !slices.ContainsFunc(r.Countries, func(c string) bool { return !slices.Contains(countries, c) }) {
+		agree++
+	}
+	if r.GeofeedURL != "" {
+		sources++
+		if slices.Contains(countries, r.Geofeed) {
+			agree++
+		}
+	}
+	return value(agree / sources)
 }
 
 // geofeedCell is the country the geofeed gives, "none" without a feed.
@@ -210,10 +228,11 @@ func registration(ctx context.Context, nets []string) (Registration, error) {
 	slices.Sort(reg.Countries)
 	reg.Countries = slices.Compact(reg.Countries)
 	if reg.GeofeedURL != "" {
-		// A feed that does not load leaves Google guessing too, so it counts as not placing the subnet.
+		// A feed that refuses this runner may still serve Google, so it does not count as a source either way.
 		country, err := geofeedCountry(ctx, reg.GeofeedURL, nets[0])
 		if err != nil {
 			log.Printf("%s: %v", reg.GeofeedURL, err)
+			reg.GeofeedURL = ""
 		}
 		reg.Geofeed = country
 	}

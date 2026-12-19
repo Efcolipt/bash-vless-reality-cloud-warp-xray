@@ -14,7 +14,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,22 +23,32 @@ import (
 
 var countries = []string{"NL", "DE"}
 
-// minMeasured is how many of a hoster's subnets in the countries need a verdict from Red Atlas to judge the hoster.
-const minMeasured = 5
+// Red Atlas judges a hoster by its share once it has measured at least judged subnets or half the network, and no
+// fewer than minMeasured (atlas.redline.ac/method/); the table applies it to the subnets in the countries.
+const (
+	minMeasured = 5
+	judged      = 20
+)
 
 // Row is Red Atlas's hoster with what was measured on its subnets in the countries that are not down: Measured is how
-// many Red Atlas has a verdict on, Open the sum of their open shares, Blocked how many the Russian register holds,
-// Dropped whether Spamhaus lists any, RPKI the verdict on the route of the first open one. A nil field is a source that
-// did not answer this run.
+// many Red Atlas has a verdict on of the Subnets /24 the hoster announces there, Open the sum of their open shares, Closed how many Red Atlas does not find open from
+// every Russian network, Blocked how many the Russian register holds and Both how many are both, Dropped whether
+// Spamhaus lists any, RPKI the verdict on the route of the first open one, Stability the hoster's worst day in a month,
+// Guide its HosterGuide entry. A nil field is a source that did not answer this run.
 type Row struct {
 	Hoster
 	Score      float64       `json:"score,omitempty"`
 	Page       string        `json:"page"`
 	Open       float64       `json:"open"`
 	Measured   int           `json:"measured"`
+	Subnets    int           `json:"subnets"`
+	Closed     int           `json:"closed"`
 	Blocked    int           `json:"rkn_blocked"`
+	Both       int           `json:"closed_and_blocked"`
 	Dropped    bool          `json:"spamhaus"`
 	RPKI       string        `json:"rpki"`
+	Stability  *float64      `json:"stability30"`
+	Guide      *Guide        `json:"hosterguide"`
 	Upstreams  []int         `json:"upstreams"`
 	Registered *Registration `json:"registered"`
 	Ping       *Ping         `json:"ping"`
@@ -49,24 +58,35 @@ type Row struct {
 // unfit is why the hoster is not ranked, empty for one fit for an exit.
 func (r Row) unfit() string {
 	switch {
+	case r.Page == "":
+		return "not measured by Red Atlas"
 	case r.Dropped:
 		return "listed by Spamhaus DROP"
 	case r.Cut.HasCut:
 		return "cut after 16 KB"
-	case r.Measured < minMeasured:
-		return fmt.Sprintf("fewer than %d subnets measured in NL/DE", minMeasured)
+	case r.Measured < minMeasured || r.Measured < judged && 2*r.Measured < r.Subnets:
+		return fmt.Sprintf("measured %d of %d subnets in NL/DE, fewer than %d or half", r.Measured, r.Subnets, judged)
 	default:
 		return ""
 	}
 }
 
+// clean is the share of the subnets both Red Atlas finds open from every Russian network and the register does not hold.
+func (r Row) clean() float64 {
+	return 1 - float64(r.Closed+r.Blocked-r.Both)/float64(r.Measured)
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 // openShare is the share of the subnets that open from Russia at the lower end of its 95 % Wilson interval, so a
 // hoster measured on a few subnets ranks below one measured on many with the same share.
 func (r Row) openShare() float64 {
-	const z = 1.96
-	n := float64(r.Measured)
-	p := r.Open / n
-	return (p + z*z/(2*n) - z*math.Sqrt(p*(1-p)/n+z*z/(4*n*n))) / (1 + z*z/n)
+	return wilson(r.Open/float64(r.Measured), float64(r.Measured))
 }
 
 func main() {
@@ -85,9 +105,26 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	picked := slices.DeleteFunc(all, func(h Hoster) bool { return !h.candidate() })
+	// Without HosterGuide its checks stay unknown for everyone.
+	gs, err := guides(ctx)
+	if err != nil {
+		log.Print(err)
+	}
+	// A copy: HosterGuide's entries are matched against every hoster Red Atlas lists.
+	picked := slices.DeleteFunc(slices.Clone(all), func(h Hoster) bool { return !h.candidate() })
 	rows := make([]Row, len(picked))
 	each(len(picked), 8, func(i int) { rows[i] = describe(ctx, picked[i], l) })
+	for i := range rows {
+		if g := slices.IndexFunc(gs, func(g Guide) bool { return g.of(rows[i].Hoster) }); g >= 0 {
+			rows[i].Guide = &gs[g]
+		}
+	}
+	// HosterGuide's hosters in the countries that Red Atlas does not list are shown, unranked.
+	for _, g := range gs {
+		if !slices.ContainsFunc(all, g.of) && slices.ContainsFunc(g.Locations, inCountries) {
+			rows = append(rows, Row{Hoster: Hoster{Name: g.Name, Site: g.Site, Countries: g.Locations}, Guide: &g})
+		}
+	}
 	var fit, unfit []Row
 	for _, r := range rows {
 		if r.unfit() == "" {
@@ -113,6 +150,11 @@ func main() {
 // hoster with too few subnets too, so nothing more is asked about one once that is known.
 func describe(ctx context.Context, h Hoster, l Lists) Row {
 	row := Row{Hoster: h, Page: "https://atlas.redline.ac" + h.URL}
+	if s, err := stability(ctx, h.ID); err != nil {
+		log.Printf("%s: %v", h.Name, err)
+	} else {
+		row.Stability = s
+	}
 	subnets, err := atlasSubnets(ctx, h.ID)
 	if err != nil {
 		log.Printf("%s: %v", h.Name, err)
@@ -126,14 +168,19 @@ func describe(ctx context.Context, h Hoster, l Lists) Row {
 		log.Printf("%s: %v", h.Name, err)
 		return row
 	}
+	row.Subnets = slash24s(located)
 	// A subnet down everywhere is a server down, not a block.
 	subnets = slices.DeleteFunc(subnets, func(s Subnet) bool { return s.Status == "down" || !s.in(located) })
 	row.Measured = len(subnets)
 	if row.Measured < minMeasured {
 		return row
 	}
-	row.Blocked, row.Dropped = l.blockedIn(subnets), l.dropped(subnets)
+	row.Dropped = l.dropped(subnets)
 	for _, s := range subnets {
+		closed, blocked := s.Status != "open", s.in(l.blocked)
+		row.Closed += b2i(closed)
+		row.Blocked += b2i(blocked)
+		row.Both += b2i(closed && blocked)
 		row.Open += s.openShare()
 		if s.Status == "open" && len(row.open) < 3 {
 			row.open = append(row.open, s.Net)

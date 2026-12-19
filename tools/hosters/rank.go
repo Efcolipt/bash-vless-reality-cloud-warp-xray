@@ -13,16 +13,17 @@ type check struct {
 	value  func(Row) *float64
 }
 
-// checks weigh first whether the hoster's subnets open from Russia at all, then what decides how an exit lives and
-// feels: the register, the round trip and loss, the trend, how services place its users; last the routing details and
-// what it costs.
+// checks weigh first whether the hoster's subnets open from Russia at all and stay open, then the round trip and
+// loss; the rest share the remainder: where services place the users, the routing, the price and payment, and what
+// HosterGuide's users and verdicts add.
 var checks = []check{
-	{25, func(r Row) *float64 { return value(r.openShare()) }},
-	{15, func(r Row) *float64 { return value(1 - float64(r.Blocked)/float64(r.Measured)) }},
+	{20, func(r Row) *float64 { return value(r.openShare()) }},
+	{10, func(r Row) *float64 { return value(r.clean()) }},
+	{5, func(r Row) *float64 { return r.Stability }},
 	{10, func(r Row) *float64 { return lower(r.Ping.ms()) }},
 	{5, func(r Row) *float64 { return lower(r.Ping.loss()) }},
-	{10, func(r Row) *float64 { return r.Trend7 }},
-	{10, func(r Row) *float64 {
+	{5, func(r Row) *float64 { return r.Trend7 }},
+	{5, func(r Row) *float64 {
 		switch {
 		case r.Registered == nil:
 			return nil
@@ -32,7 +33,7 @@ var checks = []check{
 			return value(0)
 		}
 	}},
-	{5, func(r Row) *float64 { return r.Registered.placed() }},
+	{5, func(r Row) *float64 { return r.Registered.located() }},
 	{5, func(r Row) *float64 {
 		if r.Upstreams == nil {
 			return nil
@@ -42,8 +43,17 @@ var checks = []check{
 	{5, func(r Row) *float64 {
 		return map[string]*float64{"valid": value(1), "unknown": value(0.5), "invalid": value(0)}[r.RPKI]
 	}},
-	{5, func(r Row) *float64 { return lower(r.PriceRub) }},
+	{5, func(r Row) *float64 { return lower(r.price()) }},
 	{5, func(r Row) *float64 { return r.payable() }},
+	{5, func(r Row) *float64 { return r.Guide.vpnReady() }},
+	{5, func(r Row) *float64 { return r.Guide.reviews() }},
+	{5, func(r Row) *float64 { return r.Guide.traffic() }},
+}
+
+// wilson is the lower end of the 95 % interval of a share measured n times, so a few measures weigh less than many.
+func wilson(p, n float64) float64 {
+	const z = 1.96
+	return (p + z*z/(2*n) - z*math.Sqrt(p*(1-p)/n+z*z/(4*n*n))) / (1 + z*z/n)
 }
 
 func value(v float64) *float64 { return &v }

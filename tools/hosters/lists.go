@@ -58,17 +58,6 @@ func lists(ctx context.Context) (Lists, error) {
 	return l, nil
 }
 
-// blockedIn counts the subnets the register holds.
-func (l Lists) blockedIn(subnets []Subnet) int {
-	n := 0
-	for _, s := range subnets {
-		if s.in(l.blocked) {
-			n++
-		}
-	}
-	return n
-}
-
 // dropped is whether Spamhaus lists any of the subnets or their autonomous systems.
 func (l Lists) dropped(subnets []Subnet) bool {
 	return slices.ContainsFunc(subnets, func(s Subnet) bool {

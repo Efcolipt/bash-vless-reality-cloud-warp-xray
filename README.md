@@ -161,18 +161,24 @@ today's. Every hoster Red Atlas lists abroad in the Netherlands or Germany is in
 MaxMind (through RIPEstat) places there, since a hoster in several countries has most of them elsewhere.
 
 The sources: [Red Atlas](https://atlas.redline.ac/method/) (TLS and SSH handshakes to live addresses of every /24 from
-RIPE Atlas and Globalping probes in Russia, and the 16 KB cut test from its mobile points), RIPEstat (location, BGP
-neighbours, RPKI), the RIPE database (registration, leased or seized ranges, geofeeds), Globalping (ping and loss from
-St Petersburg home networks), Russia's register of blocked addresses as antifilter.download sums it up, and Spamhaus
-DROP.
+RIPE Atlas and Globalping probes in Russia, the 16 KB cut test from its mobile points, 30 days of history),
+[HosterGuide](https://github.com/TelegaVPN/hosterguide-bench) (users' reviews, its verdict on running a VPN, traffic
+policy, payment and price), RIPEstat (location, BGP neighbours, RPKI), the RIPE database (registration, leased or seized
+ranges, geofeeds), Globalping (ping and loss from St Petersburg home networks), Russia's register of blocked addresses
+as antifilter.download sums it up, and Spamhaus DROP. Where two sources tell the same fact, the score counts their
+agreement: a subnet is clean only when both Red Atlas's measure and the register find it so, and placed in the two
+countries by the share of MaxMind, the registration and the geofeed that say so.
 
-A hoster with a 16 KB cut on any network Red Atlas tried, with a subnet or network on Spamhaus DROP, or with fewer than
-five subnets measured in the two countries is listed under **Not ranked** with the reason. The rest get a score out of
+A hoster with a 16 KB cut on any network Red Atlas tried, with a subnet or network on Spamhaus DROP, or measured in the
+two countries on fewer than 20 subnets or half of them (and at least five, Red Atlas's own rule for showing a share) is
+listed under **Not ranked** with the reason. The rest get a score out of
 100: each check spreads the day's hosters from its worst value to its best (an unknown one counts as the worst) and adds
-its weight: 25 the share of live addresses that open from Russia (the lower end of its 95 % interval, so a few subnets
-weigh less), 15 the share of subnets the register does not hold, 10 ping, 5 loss, 10 Red Atlas's 7-day trend, 10 a
-registration abroad that is neither leased nor seized, 5 a geofeed that places the subnet in the two countries, 5 the
-transits into Russia (RETN, Arelion and the like), 5 RPKI, 5 the price and 5 the ways to pay from Russia.
+its weight: 20 the share of live addresses that open from Russia (the lower end of its 95 % interval, so a few subnets
+weigh less), 10 the share of subnets clean by both sources of blocks, 5 the worst day in 30, 5 the 7-day trend, 10 ping,
+5 loss, 5 a registration abroad that is neither leased nor seized, 5 the location agreement, 5 the transits into Russia
+(RETN, Arelion and the like), 5 RPKI, 5 the price, 5 the ways to pay from Russia, and 5 each HosterGuide's VPN verdict,
+its users' reviews and its traffic policy. HosterGuide's hosters in the two countries that Red Atlas does not list are
+shown unranked.
 
 ## Bridge
 
