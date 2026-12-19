@@ -52,6 +52,7 @@ type Row struct {
 	RPKI       string        `json:"rpki"`
 	Card
 	Guide      *Guide        `json:"hosterguide"`
+	Facts      *Site         `json:"site_facts"`
 	Upstreams  []int         `json:"upstreams"`
 	Registered *Registration `json:"registered"`
 	Ping       *Ping         `json:"ping"`
@@ -119,6 +120,11 @@ func main() {
 	if err != nil {
 		log.Print(err)
 	}
+	// facts.json is part of the build, so a file that does not parse is a bug.
+	read, err := sites(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
 	// A copy: HosterGuide's entries are matched against every hoster Red Atlas lists.
 	picked := slices.DeleteFunc(slices.Clone(all), func(h Hoster) bool { return !h.candidate() })
 	rows := make([]Row, len(picked))
@@ -127,6 +133,7 @@ func main() {
 		if g := slices.IndexFunc(gs, func(g Guide) bool { return g.of(rows[i].Hoster) }); g >= 0 {
 			rows[i].Guide = &gs[g]
 		}
+		rows[i].Facts = read[rows[i].ID]
 	}
 	// HosterGuide's hosters in the countries that Red Atlas does not list are shown, unranked.
 	for _, g := range gs {

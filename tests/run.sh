@@ -44,8 +44,8 @@ panel_inbounds='[
     "streamSettings":{"tlsSettings":{"serverName":"de.example.com"}}},
   {"id":3,"enable":true,"nodeId":8,"shareAddr":"203.0.113.9",
     "streamSettings":{"realitySettings":{"serverNames":["cdn.nl.example.org"]}}}]'
-panel_nodes='[{"id":7,"name":"de02","enable":true,"status":"online","xrayState":"running"},
-  {"id":8,"name":"nl02","enable":true,"status":"offline","xrayState":"running"}]'
+panel_nodes='[{"id":7,"name":"de02","address":"de.example.com","enable":true,"status":"online","xrayState":"running"},
+  {"id":8,"name":"nl02","address":"nl.example.net","enable":true,"status":"offline","xrayState":"running"}]'
 exit_answer=""
 atlas_down=""
 
@@ -122,9 +122,9 @@ curl() {
 # The hourly watch: every fact, the requests to Globalping, and the admins told once per change.
 watch_state="$work/state"
 closed='"closed":["Билайн","AS99999"]'
-expected='[{"kind":"exit","node":"de02",'"$closed"',"lossy":true,"hoster":"h1","services":null,"dnsbl":["bl.spamcop.net"],'
+expected='[{"kind":"exit","node":"de02",'"$closed"',"lossy":true,"hoster":"h1","services":null,"dnsbl":["bl.spamcop.net"],"foreign_sni":[],'
 expected+='"now":{"ms":12.5,"loss":5,"down":null,"atlas":"partial","mbps":null}}'
-expected+=',{"kind":"exit","node":"nl02",'"$closed"',"lossy":true,"hoster":null,"services":null,"dnsbl":[],'
+expected+=',{"kind":"exit","node":"nl02",'"$closed"',"lossy":true,"hoster":null,"services":null,"dnsbl":[],"foreign_sni":["cdn.nl.example.org"],'
 expected+='"now":{"ms":12.5,"loss":5,"down":"нет связи с панелью","atlas":null,"mbps":null}},{"kind":"subscription",'"$closed"'}'
 expected+=',{"kind":"mobile","hosters":[{"name":"Hoster One","cut":["МТС"]}]}'
 expected+=',{"kind":"register","listed":["example.org"]}'

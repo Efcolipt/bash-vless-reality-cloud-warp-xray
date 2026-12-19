@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# VPN servers on 3x-ui. Run as root from the clone in /opt/vpn:
+# VPN servers on 3x-ui. Run as root, from the clone in /opt/vpn or straight from GitHub
+# (bash <(curl -fsSL <raw install.sh URL>) node vpn.example.com), which clones the repository there first:
 #   install.sh node <domain> [ssh public key]               VPN node
 #   install.sh exit <domain> <bridge ip> [ssh public key]   node abroad that serves only the bridge
 #   install.sh bridge <domain> <exit link> [ssh public key] node in Russia: Russian sites direct, the rest via the exit
@@ -17,6 +18,17 @@
 set -euo pipefail
 
 root="$(dirname "$(readlink -f "$0")")"
+# Run from a pipe, the script has no libraries beside it: it brings the repository to /opt/vpn and runs from there.
+if [[ ! -f "$root/lib/system.sh" ]]; then
+  [[ $EUID -eq 0 ]] || { echo "Run as root." >&2; exit 1; }
+  command -v git >/dev/null || { apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q git; }
+  if [[ -d /opt/vpn/.git ]]; then
+    git -C /opt/vpn pull -q --ff-only
+  else
+    git clone -q --depth 1 https://github.com/Efcolipt/bash-vless-reality-cloud-warp-xray.git /opt/vpn
+  fi
+  exec /opt/vpn/install.sh "$@"
+fi
 source "$root/lib/system.sh"
 source "$root/lib/panel.sh"
 source "$root/lib/decoy.sh"

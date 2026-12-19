@@ -71,12 +71,20 @@ func domain(site string) string {
 // trafficOrder ranks HosterGuide's traffic policies from the worst for a VPN's steady traffic to the best.
 var trafficOrder = map[string]float64{"hard_cap": 0, "channel_cap": 1, "soft_shape": 1, "fair_use": 2, "none": 3}
 
-// traffic is the policy's rank, nil where HosterGuide does not know it.
-func (g *Guide) traffic() *float64 {
-	if g == nil {
-		return nil
+// trafficPolicy is HosterGuide's traffic policy, or else the one read on the hoster's site.
+func (r Row) trafficPolicy() string {
+	if r.Guide != nil && r.Guide.FUP != "" && r.Guide.FUP != "unknown" {
+		return r.Guide.FUP
 	}
-	if rank, ok := trafficOrder[g.FUP]; ok {
+	if r.Facts != nil && r.Facts.Traffic != nil {
+		return r.Facts.Traffic.Policy
+	}
+	return ""
+}
+
+// traffic is the policy's rank, nil where no source knows it.
+func (r Row) traffic() *float64 {
+	if rank, ok := trafficOrder[r.trafficPolicy()]; ok {
 		return &rank
 	}
 	return nil
@@ -139,34 +147,43 @@ func score100(v *float64) string {
 	return fmt.Sprintf("%.0f", *v)
 }
 
-// hourlyCell and ipChangeCell are Red Atlas's answer, or else HosterGuide's.
+// hourlyCell, ipChangeCell, kycCell and vpnCell are Red Atlas's answer, or else HosterGuide's, or else the one read
+// on the hoster's site.
 func (r Row) hourlyCell() string {
-	if a := answer(r.Hourly); a != "" || r.Guide == nil || r.Guide.Hourly == nil {
+	if a := answer(r.Hourly); a != "" {
 		return a
 	}
-	return map[bool]string{true: "yes", false: "no"}[*r.Guide.Hourly]
+	if r.Guide != nil && r.Guide.Hourly != nil {
+		return yesNo(r.Guide.Hourly)
+	}
+	return r.Facts.siteHourly()
 }
 
 func (r Row) ipChangeCell() string {
-	if a := answer(r.IPChange); a != "" || r.Guide == nil {
+	if a := answer(r.IPChange); a != "" {
 		return a
 	}
-	return cell(r.Guide.IPChange)
+	if r.Guide != nil && r.Guide.IPChange != "" {
+		return cell(r.Guide.IPChange)
+	}
+	return r.Facts.siteIPChange()
 }
 
-func (g *Guide) vpnCell() string {
-	if g == nil || g.VPNReady == nil {
-		return ""
+func (r Row) kycCell() string {
+	if a := answer(r.KYC); a != "" {
+		return a
 	}
-	return map[bool]string{true: "yes", false: "no"}[*g.VPNReady]
+	return r.Facts.siteKYC()
 }
 
-func (g *Guide) trafficCell() string {
-	if g == nil || g.FUP == "unknown" {
-		return ""
+func (r Row) vpnCell() string {
+	if r.Guide != nil && r.Guide.VPNReady != nil {
+		return yesNo(r.Guide.VPNReady)
 	}
-	return strings.ReplaceAll(g.FUP, "_", " ")
+	return r.Facts.siteVPN()
 }
+
+func (r Row) trafficCell() string { return strings.ReplaceAll(r.trafficPolicy(), "_", " ") }
 
 func (g *Guide) reviewsCell() string {
 	if g == nil || g.Rating == nil || g.Reviews == 0 {
@@ -180,23 +197,31 @@ var payWays = []struct {
 	name   string
 	guide  []string
 	atlas  func(Hoster) string
+	site   func(*Site) bool
 	russia bool
 }{
-	{"SBP", []string{"sbp"}, func(h Hoster) string { return answer(h.SBP) }, true},
-	{"RU card", []string{"mir", "card_rf", "cards_rf"}, func(h Hoster) string { return answer(h.CardRu) }, true},
-	{"crypto", []string{"crypto", "usdt"}, func(h Hoster) string { return answer(h.Crypto) }, true},
-	{"foreign card", []string{"card_intl", "visa_mc", "paypal"}, func(h Hoster) string { return answer(h.CardForeign) }, false},
+	{"SBP", []string{"sbp"}, func(h Hoster) string { return answer(h.SBP) },
+		func(s *Site) bool { return isTrue(s.Payment.SBP) }, true},
+	{"RU card", []string{"mir", "card_rf", "cards_rf"}, func(h Hoster) string { return answer(h.CardRu) },
+		func(s *Site) bool { return isTrue(s.Payment.CardRu) }, true},
+	{"crypto", []string{"crypto", "usdt"}, func(h Hoster) string { return answer(h.Crypto) },
+		func(s *Site) bool { return isTrue(s.Payment.Crypto) }, true},
+	{"foreign card", []string{"card_intl", "visa_mc", "paypal"}, func(h Hoster) string { return answer(h.CardForeign) },
+		func(s *Site) bool { return isTrue(s.Payment.Card) || isTrue(s.Payment.PayPal) }, false},
 }
 
-// ways are the ways to pay that Red Atlas or HosterGuide found; known is whether either says anything about payment.
+func isTrue(b *bool) bool { return b != nil && *b }
+
+// ways are the ways to pay that Red Atlas, HosterGuide or the hoster's site name; known is whether any of them says
+// anything about payment.
 func (r Row) ways() (names []string, known bool) {
-	known = r.Guide != nil && len(r.Guide.Payment) > 0
+	site := r.Facts != nil && r.Facts.Payment != nil
+	known = site || r.Guide != nil && len(r.Guide.Payment) > 0
 	for _, way := range payWays {
 		atlas := way.atlas(r.Hoster)
 		known = known || atlas != ""
-		if atlas != "" && atlas != "no" || r.Guide != nil && slices.ContainsFunc(way.guide, func(code string) bool {
-			return slices.Contains(r.Guide.Payment, code)
-		}) {
+		if atlas != "" && atlas != "no" || site && way.site(r.Facts) ||
+			r.Guide != nil && slices.ContainsFunc(way.guide, func(code string) bool { return slices.Contains(r.Guide.Payment, code) }) {
 			names = append(names, way.name)
 		}
 	}
@@ -226,19 +251,26 @@ func (r Row) payments() string {
 	return strings.Join(names, ", ")
 }
 
-// price is the cheapest plan in rubles, Red Atlas's or else HosterGuide's.
+// price is the cheapest plan in rubles, Red Atlas's, or else HosterGuide's, or else the one read on the hoster's site.
 func (r Row) price() *float64 {
-	if r.PriceRub == nil && r.Guide != nil {
+	switch {
+	case r.PriceRub != nil:
+		return r.PriceRub
+	case r.Guide != nil && r.Guide.MinPriceRub != nil:
 		return r.Guide.MinPriceRub
+	case r.Facts != nil && r.Facts.Price != nil:
+		return r.Facts.Price.Rub
 	}
-	return r.PriceRub
+	return nil
 }
 
-// priceCell is Red Atlas's cheapest plan in the hoster's currency and the price in rubles.
+// priceCell is the cheapest plan in the hoster's currency, Red Atlas's or else the site's, and the price in rubles.
 func (r Row) priceCell() string {
 	var parts []string
 	if r.Price != nil && r.Price.Amount > 0 {
 		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", r.Price.Amount, r.Price.Currency, r.Price.Plan)))
+	} else if r.Facts != nil && r.Facts.Price != nil {
+		parts = append(parts, strings.TrimSpace(fmt.Sprintf("%g %s %s", r.Facts.Price.Amount, r.Facts.Price.Currency, r.Facts.Price.Plan)))
 	}
 	if rub := r.price(); rub != nil {
 		parts = append(parts, fmt.Sprintf("%.0f ₽", *rub))

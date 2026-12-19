@@ -37,6 +37,7 @@ type Hoster struct {
 	Site        string          `json:"site"`
 	Countries   []string        `json:"countries"`
 	Abroad      bool            `json:"abroad"`
+	OpenPct     float64         `json:"open_pct"`
 	Trend7      *float64        `json:"trend7"`
 	Price       *Price          `json:"price"`
 	PriceRub    *float64        `json:"price_rub"`
