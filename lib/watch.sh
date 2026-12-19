@@ -218,25 +218,23 @@ exit_services() {
 }
 
 # services_through <port>: through the SOCKS proxy on the port, whether ChatGPT and Claude serve its country, YouTube
-# Premium is sold there, Netflix plays its whole catalogue and Google searches without a captcha (HosterGuide's
-# bench.sh checks), and the Mbit/s of a 1 MB download, which proves the tunnel carries bulk.
+# Premium is sold there and Google searches without a captcha (HosterGuide's bench.sh checks; its Netflix one no
+# longer finds isPlayable in a guest's page), and the Mbit/s of a 1 MB download, which proves the tunnel carries bulk.
 services_through() {
-  local via=(-x "socks5h://127.0.0.1:$1" -A "$watch_agent" -sS --max-time 15) speed chatgpt claude premium netflix search
+  local via=(-x "socks5h://127.0.0.1:$1" -A "$watch_agent" -sS --max-time 15) speed chatgpt claude premium search
   speed="$(curl "${via[@]}" -o /dev/null -w '%{speed_download}' 'https://speed.cloudflare.com/__down?bytes=1048576')" ||
     speed=""
   chatgpt="$(curl "${via[@]}" https://chatgpt.com/cdn-cgi/trace | sed -n 's/^loc=//p')" || chatgpt=""
   claude="$(curl "${via[@]}" https://claude.ai/cdn-cgi/trace | sed -n 's/^loc=//p')" || claude=""
   premium="$(curl "${via[@]}" -L -H 'Accept-Language: en' -b 'CONSENT=YES+cb.20220301-11-p0.en+FX+700' \
     https://www.youtube.com/premium)" || premium=""
-  netflix="$(curl "${via[@]}" -L https://www.netflix.com/title/70143836)" || netflix=""
   search="$(curl "${via[@]}" -I 'https://www.google.com/search?q=test')" || search=""
   jq -nc --arg speed "$speed" --arg chatgpt "$chatgpt" --arg claude "$claude" --arg unserved "$watch_unserved" \
     --argjson premium "$([[ -n "$premium" && "$premium" != *"Premium is not available in your country"* ]] && echo true || echo false)" \
-    --argjson netflix "$([[ "$netflix" == *'"isPlayable":true'* ]] && echo true || echo false)" \
     --argjson search "$([[ -n "$search" && "$search" != *sorry/index* ]] && echo true || echo false)" '
     def served: . != "" and (. as $c | $unserved | split(" ") | index($c) | not);
     {services: {ChatGPT: ($chatgpt | served), Claude: ($claude | served), "YouTube Premium": $premium,
-      Netflix: $netflix, "поиск Google": $search},
+      "поиск Google": $search},
      mbps: ($speed | if . == "" or . == "0" then null else tonumber * 8 / 1000000 | round end)}'
 }
 
