@@ -8,6 +8,12 @@ die() {
 
 require_root() { [[ $EUID -eq 0 ]] || die "Run as root."; }
 
+# store <file> <text>: the text as the file, which only root reads.
+store() {
+  install -D -m 600 /dev/null "$1"
+  printf '%s\n' "$2" >"$1"
+}
+
 # telegram <token> <method> [curl args]: calls a Bot API method and prints its result, or fails with Telegram's
 # reason. 75 s outlasts the invite bot's 60 s long poll.
 telegram() {
@@ -15,6 +21,15 @@ telegram() {
   shift 2
   curl -sS -m 75 "https://api.telegram.org/bot$token/$method" "$@" |
     jq -c 'if .ok then .result else error(.description) end'
+}
+
+# send_message <token> <chat> <text> [curl args]: a message without a link preview, which would have Telegram fetch
+# the link in it, a subscription's among them.
+send_message() {
+  local token="$1" chat="$2" text="$3"
+  shift 3
+  telegram "$token" sendMessage --data-urlencode "chat_id=$chat" --data-urlencode "text=$text" \
+    --data-urlencode 'link_preview_options={"is_disabled":true}' "$@" >/dev/null
 }
 
 # require_ipv4 <value> <name>: an address from the command line goes into firewall rules, which are written last.
@@ -112,8 +127,8 @@ UNIT
   systemctl enable --now -q qdisc-fq.service
 }
 
-# Small servers run the panel (and on a head PostgreSQL), Xray and Caddy side by side with no swap, and the kernel
-# has killed Xray for memory on a 1 GB head: a swap file takes the peaks, and the journal stops growing past 100 MB.
+# Small servers run the panel, Xray and, on a node, Caddy side by side with no swap, and the kernel has killed Xray
+# for memory on a 1 GB head: a swap file takes the peaks, and the journal stops growing past 100 MB.
 fit_memory() {
   log "Memory: 1 GB swap file where there is no swap, journal capped at 100 MB"
   if [[ -z "$(swapon --show --noheadings)" ]]; then
@@ -166,9 +181,8 @@ PubkeyAuthentication yes
 AuthenticationMethods publickey
 CONF
   sshd -t
-  install -m 600 /dev/null "$ssh_access_file"
-  printf 'ssh -p %s %s@<server ip>   (root and passwords are off)\nSudo password for the hoster console: %s\n' \
-    "$port" "$ssh_user" "$ssh_password" >"$ssh_access_file"
+  store "$ssh_access_file" "$(printf 'ssh -p %s %s@<server ip>   (root and passwords are off)\nSudo password for the hoster console: %s' \
+    "$port" "$ssh_user" "$ssh_password")"
   if systemctl is-enabled --quiet ssh.socket 2>/dev/null; then
     systemctl daemon-reload
     systemctl restart ssh.socket

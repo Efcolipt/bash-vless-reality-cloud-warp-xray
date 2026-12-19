@@ -6,13 +6,13 @@ exit_state=/var/lib/vpn-monitor/exit
 
 schedule_exit_check() {
   log "Exit check every 5 minutes, changes reported to Telegram"
-  install -m 600 /dev/null "$monitor_env"
-  printf 'TELEGRAM_BOT_TOKEN=%s\nTELEGRAM_CHAT_ID=%s\n' "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" >"$monitor_env"
+  store "$monitor_env" "$(printf 'TELEGRAM_BOT_TOKEN=%s\nTELEGRAM_CHAT_ID=%s' "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID")"
   schedule vpn-exit-check check-exit "Probe the bridge's exit through the panel" \
     $'OnBootSec=2min\nOnUnitActiveSec=5min' "$monitor_env"
 }
 
-# check_exit: probes the exit outbound for real and messages Telegram when the result differs from the last run.
+# check_exit: probes the exit outbound for real and messages Telegram when the result differs from the last run. The
+# state is kept only once the message went out, so a failed one goes out again on the next run.
 check_exit() {
   local outbounds result state previous=up text
   load_panel
@@ -25,13 +25,11 @@ check_exit() {
   state="$(jq -r 'if .success then "up" else "down" end' <<<"$result")"
   [[ ! -s "$exit_state" ]] || previous="$(<"$exit_state")"
   [[ "$state" != "$previous" ]] || return 0
-  install -D -m 644 /dev/null "$exit_state"
-  echo "$state" >"$exit_state"
   if [[ "$state" == up ]]; then
     text="🟢 $(hostname -s): the exit answers again ($(jq -r .delay <<<"$result") ms)"
   else
-    text="🔴 $(hostname -s): the exit does not answer ($(jq -r '.error // .msg // "no answer"' <<<"$result"))"
+    text="🔴 $(hostname -s): the exit does not answer ($(jq -r '.error // "no answer"' <<<"$result"))"
   fi
-  telegram "$TELEGRAM_BOT_TOKEN" sendMessage --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
-    --data-urlencode "text=$text" >/dev/null
+  send_message "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$text" || return
+  store "$exit_state" "$state"
 }
