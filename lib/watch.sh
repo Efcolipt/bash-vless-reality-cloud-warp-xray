@@ -151,7 +151,7 @@ exit_fact() {
     jq -c --argjson exit "$1" --argjson reach "$reach" --argjson ping "$ping" --argjson services "$services" \
       --argjson dnsbl "$dnsbl" '(.subnet // {}) as $atlas
       | {kind: "exit", node: $exit.node, closed: $reach.closed, lossy: (($ping.loss // 0) > 0), hoster: $atlas.hoster_id,
-        services: $services.services, dnsbl: $dnsbl,
+        services: $services.services, dnsbl: $dnsbl, foreign_sni: $exit.foreign,
         now: {ms: $ping.ms, loss: $ping.loss, down: $exit.down, atlas: $atlas.status, mbps: $services.mbps}}'
 }
 
@@ -291,6 +291,7 @@ picture_text() {
         + ({partial: "не из всех сетей", mixed: "часть адресов закрыта", blocked: "заблокирован", down: "не работает"}
           [.now.atlas // ""] | if . then " · Red Atlas: \(.)" else "" end)
         + (if (.dnsbl // []) == [] then "" else " · в спам-листах: \(.dnsbl | names)" end)
+        + (if (.foreign_sni // []) == [] then "" else " · ⚠️ чужой SNI: \(.foreign_sni | names)" end)
         + (if .services == null then ""
           elif .now.mbps == null then "\n   🚫 туннель с головы не возит трафик"
           else " · \(.now.mbps) Мбит/с"
@@ -314,18 +315,21 @@ picture_text() {
 }
 
 # shared_exits <clients>: every address the enabled shared inbounds hand out, with its node, what is down there as the
-# panel sees it, the SNI domains served there, and how a client reaches it over VLESS REALITY TCP.
+# panel sees it, the SNI domains served there and those not under the node's own domain (Russia blocks the whole
+# address of a server that shows another popular site's name), and how a client reaches it over VLESS REALITY TCP.
 shared_exits() {
   api GET inbounds/list | jq -c --argjson ids "$(shared_inbounds <<<"$1")" --argjson nodes "$(api GET nodes/list)" \
     "$node_trouble"' [.[] | select(.enable and (.id | IN($ids[])))
     | (.nodeId as $id | [$nodes[] | select(.id == $id)] | first) as $node
-    | {address: .shareAddr, node: ($node.name // "head"), down: (if $node == null then null else $node | trouble end),
+    | {address: .shareAddr, node: ($node.name // "head"), own: $node.address, down: (if $node == null then null else $node | trouble end),
       domains: [.streamSettings | .realitySettings.serverNames[]?, (.tlsSettings.serverName // empty)],
       reality: (if .protocol == "vless" and .streamSettings.network == "tcp" and .streamSettings.security == "reality"
         then .port as $port | .streamSettings.realitySettings | {port: $port, serverName: .serverNames[0],
           fingerprint: .settings.fingerprint, publicKey: .settings.publicKey, shortId: .shortIds[0]}
         else null end)}]
-    | group_by(.address) | map(.[0] + {domains: (map(.domains[]) | unique), reality: ([.[].reality | select(.)] | first)})'
+    | group_by(.address) | map(.[0] + {domains: (map(.domains[]) | unique), reality: ([.[].reality | select(.)] | first)})
+    | map(. + {foreign: (.own as $own | if $own == null then [] else ($own | split(".")[1:] | join(".")) as $parent
+        | [.domains[] | select(. != $own and (endswith("." + $parent) | not))] end)})'
 }
 
 # globalping <measurement> <jq filter> [jq args]: runs a Globalping measurement and prints the filter's reading of it
