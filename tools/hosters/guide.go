@@ -9,8 +9,8 @@ import (
 )
 
 // Guide is a hoster in HosterGuide's open table (github.com/TelegaVPN/hosterguide-bench): its users' reviews, its own
-// verdict on running a VPN there, its traffic policy, payment and price. Its Russian reachability is Red Atlas's, so
-// it is not taken twice.
+// verdict on running a VPN there, its scores for unlocking services and for the hardware, its traffic policy, payment,
+// price, promo code and trial. Its Russian reachability is Red Atlas's, so it is not taken twice.
 type Guide struct {
 	Name        string   `json:"name"`
 	Site        string   `json:"website_url"`
@@ -21,7 +21,18 @@ type Guide struct {
 	Rating      *float64 `json:"avg_rating"`
 	Reviews     int      `json:"reviews_count"`
 	FUP         string   `json:"fup_policy"`
-	Features    struct {
+	PromoCode   string   `json:"promo_code"`
+	PromoText   string   `json:"promo_text"`
+	TrialDays   int      `json:"trial_days"`
+	IPv4        *bool    `json:"ipv4_included"`
+	Founded     int      `json:"founded_year"`
+	Hourly      *bool    `json:"hourly_billing"`
+	IPChange    string   `json:"ip_change_policy"`
+	Scores      struct {
+		IPUnlock *float64 `json:"ip_unlock_quality"`
+		Hardware *float64 `json:"hardware"`
+	} `json:"score_breakdown"`
+	Features struct {
 		RedAtlas *struct {
 			URL string `json:"url"`
 		} `json:"red_atlas"`
@@ -85,6 +96,63 @@ func (g *Guide) vpnReady() *float64 {
 	default:
 		return value(0)
 	}
+}
+
+func (g *Guide) unlock() *float64 {
+	if g == nil {
+		return nil
+	}
+	return g.Scores.IPUnlock
+}
+
+func (g *Guide) hardware() *float64 {
+	if g == nil {
+		return nil
+	}
+	return g.Scores.Hardware
+}
+
+// termsCell is the promo code, the trial, whether an IPv4 address comes with the plan, and the year the hoster began.
+func (g *Guide) termsCell() string {
+	if g == nil {
+		return ""
+	}
+	var parts []string
+	if g.PromoCode != "" {
+		parts = append(parts, strings.TrimSpace("code "+g.PromoCode+" "+g.PromoText))
+	}
+	if g.TrialDays > 0 {
+		parts = append(parts, fmt.Sprintf("trial %d d", g.TrialDays))
+	}
+	if g.IPv4 != nil && !*g.IPv4 {
+		parts = append(parts, "IPv4 extra")
+	}
+	if g.Founded > 0 {
+		parts = append(parts, fmt.Sprintf("since %d", g.Founded))
+	}
+	return cell(strings.Join(parts, ", "))
+}
+
+func score100(v *float64) string {
+	if v == nil {
+		return ""
+	}
+	return fmt.Sprintf("%.0f", *v)
+}
+
+// hourlyCell and ipChangeCell are Red Atlas's answer, or else HosterGuide's.
+func (r Row) hourlyCell() string {
+	if a := answer(r.Hourly); a != "" || r.Guide == nil || r.Guide.Hourly == nil {
+		return a
+	}
+	return map[bool]string{true: "yes", false: "no"}[*r.Guide.Hourly]
+}
+
+func (r Row) ipChangeCell() string {
+	if a := answer(r.IPChange); a != "" || r.Guide == nil {
+		return a
+	}
+	return cell(r.Guide.IPChange)
 }
 
 func (g *Guide) vpnCell() string {

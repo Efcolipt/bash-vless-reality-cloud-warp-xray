@@ -157,28 +157,29 @@ Telegram settings (`tgBotChatId`). It turns the panel's own Telegram bot off, so
 
 Where to take the next exit: every morning `.github/workflows/hosters.yml` runs `tools/hosters` and publishes the
 table as a release, `hosters-<date>`, with `hosters.md` and `hosters.json` attached; `releases/latest` is always
-today's. Every hoster Red Atlas lists abroad in the Netherlands or Germany is in it, judged only on its subnets that
-MaxMind (through RIPEstat) places there, since a hoster in several countries has most of them elsewhere.
+today's. Every hoster Red Atlas or HosterGuide lists in the Netherlands or Germany is in it, judged only on its subnets
+that MaxMind (through RIPEstat) places there, since a hoster in several countries has most of them elsewhere.
 
 The sources: [Red Atlas](https://atlas.redline.ac/method/) (TLS and SSH handshakes to live addresses of every /24 from
-RIPE Atlas and Globalping probes in Russia, the 16 KB cut test from its mobile points, 30 days of history),
-[HosterGuide](https://github.com/TelegaVPN/hosterguide-bench) (users' reviews, its verdict on running a VPN, traffic
-policy, payment and price), RIPEstat (location, BGP neighbours, RPKI), the RIPE database (registration, leased or seized
-ranges, geofeeds), Globalping (ping and loss from St Petersburg home networks), Russia's register of blocked addresses
-as antifilter.download sums it up, and Spamhaus DROP. Where two sources tell the same fact, the score counts their
-agreement: a subnet is clean only when both Red Atlas's measure and the register find it so, and placed in the two
-countries by the share of MaxMind, the registration and the geofeed that say so.
+RIPE Atlas and Globalping probes in Russia, the 16 KB cut test from its mobile points, 30 days of history, cities),
+[HosterGuide](https://github.com/TelegaVPN/hosterguide-bench) (users' reviews, its VPN verdict, unlock and hardware
+scores, traffic policy, payment, price, promo codes and trials), RIPEstat (location, BGP neighbours, RPKI), the RIPE
+database (registration, leased or seized ranges, geofeeds), Globalping (ping and loss from St Petersburg home networks),
+PeeringDB (internet exchanges), Russia's register of blocked addresses as antifilter.download sums it up, Spamhaus DROP
+and FireHOL's abusers of the last 30 days. Where two sources tell the same fact, the score counts their agreement: a
+subnet is clean only when both Red Atlas's measure and the register find it so, and placed in the two countries by the
+share of MaxMind, the registration and the geofeed that say so.
 
-A hoster with a 16 KB cut on any network Red Atlas tried, with a subnet or network on Spamhaus DROP, or measured in the
-two countries on fewer than 20 subnets or half of them (and at least five, Red Atlas's own rule for showing a share) is
-listed under **Not ranked** with the reason. The rest get a score out of
-100: each check spreads the day's hosters from its worst value to its best (an unknown one counts as the worst) and adds
-its weight: 20 the share of live addresses that open from Russia (the lower end of its 95 % interval, so a few subnets
-weigh less), 10 the share of subnets clean by both sources of blocks, 5 the worst day in 30, 5 the 7-day trend, 10 ping,
-5 loss, 5 a registration abroad that is neither leased nor seized, 5 the location agreement, 5 the transits into Russia
-(RETN, Arelion and the like), 5 RPKI, 5 the price, 5 the ways to pay from Russia, and 5 each HosterGuide's VPN verdict,
-its users' reviews and its traffic policy. HosterGuide's hosters in the two countries that Red Atlas does not list are
-shown unranked.
+A hoster with a 16 KB cut on any network Red Atlas tried, with a subnet or network on Spamhaus DROP, measured in the two
+countries on fewer than 20 subnets or half of them (and at least five, Red Atlas's own rule for showing a share), or
+not measured by Red Atlas at all is listed under **Not ranked** with the reason. The rest get a score out of 100: each
+check spreads the day's hosters from its worst value to its best (an unknown one counts as the worst) and adds its
+weight. Opening from Russia, 41: the share of live addresses that open (18, the lower end of its 95 % interval), the
+subnets clean by both sources of blocks (9), the worst day in 30 (5), the 7-day trend (4). The path, 16: ping (8), loss
+(4), internet exchanges (4). How services see the addresses, 20: registration abroad, not leased or seized (5), location
+agreement (5), no FireHOL abusers (5), HosterGuide's unlock score (5). Routing, 6: transits into Russia (3), RPKI (3).
+Terms and users, 22: price (5), traffic policy (5), ways to pay from Russia (3), HosterGuide's VPN verdict (2) and
+hardware score (2), its users' reviews (5).
 
 ## Bridge
 

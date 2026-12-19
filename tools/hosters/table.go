@@ -12,33 +12,36 @@ func markdown(fit, unfit []Row, movers Movers) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `# VPN exit hosters in the Netherlands and Germany
 
-Built %s UTC from [Red Atlas](https://atlas.redline.ac) (its RIPE Atlas, Globalping and mobile probes in Russia),
-[HosterGuide](https://github.com/TelegaVPN/hosterguide-bench) (users' reviews, VPN verdict, traffic policy, payment and
-price), RIPEstat, the RIPE database, [Globalping](https://globalping.io), Russia's register of blocked addresses as
-[antifilter.download](https://antifilter.download) sums it up and [Spamhaus DROP](https://www.spamhaus.org/drop/): every
-hoster either lists in the Netherlands or Germany, judged on its subnets that MaxMind places there and that are not
-down everywhere. **Ranked** are the ones Red Atlas measured there on at least 20 subnets or half of them, and no fewer
-than five, as Red Atlas shows a share only then, with no 16 KB cut on any network it tried and nothing on Spamhaus
-DROP, by a **Score** out of 100 where each check spreads the day's hosters from its worst value to its best, an unknown
-value counting as the worst:
+Built %s UTC. Every hoster [Red Atlas](https://atlas.redline.ac) or [HosterGuide](https://github.com/TelegaVPN/hosterguide-bench)
+lists in the Netherlands or Germany, judged on its subnets that MaxMind places there and that are not down everywhere,
+from: Red Atlas (TLS and SSH handshakes to live addresses of every /24 from RIPE Atlas and Globalping probes in Russia,
+its 16 KB cut test from mobile points, 30 days of history), HosterGuide (reviews, VPN verdict, unlock and hardware
+scores, traffic policy, payment, price, promo codes), RIPEstat (location, BGP neighbours, RPKI), the RIPE database
+(registration, leased or seized ranges, geofeeds), [Globalping](https://globalping.io) (ping and loss from St Petersburg
+home networks), [PeeringDB](https://www.peeringdb.com) (internet exchanges), Russia's register of blocked addresses as
+[antifilter.download](https://antifilter.download) sums it up, [Spamhaus DROP](https://www.spamhaus.org/drop/) and
+[FireHOL](https://iplists.firehol.org)'s abusers of the last 30 days.
 
-- 20: **Open**, the share of live addresses in those subnets that open from Russia, a subnet that only some Russian
-  networks open counting by their share, at the lower end of its 95 %% interval so a few subnets weigh less;
-- 10: the share of those subnets clean by both sources of blocks: Red Atlas finds them open from every Russian network
-  and the Russian register does not hold them (**Blocks** shows how many are closed by measure, in the register, both);
-- 5: **Stability**, the hoster's worst day in Red Atlas's last 30, and 5: its **7 days** trend;
-- 10: **Ping** and 5: loss from two St Petersburg home networks to an open subnet, the same probes for every hoster;
-- 5: three open subnets **Registered** abroad, not leased and not seized;
-- 5: the share of the sources that place them in the Netherlands or Germany: MaxMind, the registration and the
-  **Geofeed** Google reads, where the network publishes one;
-- 5: the transits into Russia among the **Upstreams**, and 5: **RPKI** valid for the route (unknown counts half);
-- 5: the **Price** of the cheapest plan, Red Atlas's or else HosterGuide's, and 5: the ways to pay from Russia (SBP,
-  Russian card, crypto) either source found;
-- 5 each from HosterGuide: its verdict that a VPN may run there (**VPN ok**), its users' **Reviews** (the lower end of
-  the interval again), and its **Traffic** policy, from no limit to a hard cap.
+**Ranked** are the hosters Red Atlas measured there on at least 20 subnets or half of them, and no fewer than five (its
+own rule for a share), with no 16 KB cut on any network it tried and nothing on Spamhaus DROP. Their **Score** out of 100
+spreads the day's hosters from the worst to the best value of each check, an unknown value counting as the worst:
 
-**Mobile** is Red Atlas's 16 KB test per mobile operator: addresses cut of those tried. Hourly billing, KYC and IP change
-are as Red Atlas found them, empty where it found nothing. **?** is a source that did not answer this run.
+- opening from Russia, 41: 18 **Open**, the share of live addresses that open, a subnet that only some Russian
+  networks open counting by their share, at the lower end of its 95 %% interval so a few subnets weigh less; 9 the
+  share of subnets clean by both sources of blocks, Red Atlas's measure and the register (**Blocks**: closed by
+  measure, in the register, both); 5 **Stability**, the hoster's worst day in Red Atlas's last 30; 4 its **7 days** trend;
+- the path from Russia, 16: 8 **Ping** and 4 loss from two St Petersburg home networks, the same probes for every
+  hoster; 4 the internet exchanges its networks are at (**IX**);
+- how services see the addresses, 20: 5 open subnets **Registered** abroad, not leased and not seized; 5 the share of
+  MaxMind, the registration and the **Geofeed** that place them in the two countries; 5 the share of subnets without an
+  address FireHOL saw abusing (**Abuse**); 5 HosterGuide's score for unlocking services (**Unlock**);
+- routing, 6: 3 the transits into Russia among the **Upstreams**; 3 **RPKI** valid (unknown counts half);
+- terms and users, 22: 5 the **Price**, Red Atlas's or HosterGuide's; 5 the **Traffic** policy, from no limit to a hard
+  cap; 3 the ways to pay from Russia either source found; 2 HosterGuide's **VPN ok**; 2 its **Hardware** score; 5 its
+  users' **Reviews** (the lower end of the interval again).
+
+**Mobile** is Red Atlas's 16 KB test per mobile operator, addresses cut of those tried, and the day of the last test.
+**?** is a source that did not answer this run.
 
 `, time.Now().UTC().Format("2006-01-02 15:04"))
 	var changed []string
@@ -48,24 +51,46 @@ are as Red Atlas found them, empty where it found nothing. **?** is a source tha
 	for _, m := range movers.Better {
 		changed = append(changed, fmt.Sprintf("%s +%d", m.Name, m.Better))
 	}
-	fmt.Fprintf(&b, "Subnets that changed in a day: %s.\n\n## Ranked\n\n", strings.Join(changed, ", "))
-	b.WriteString("| Score | Hoster | Countries | Open | Blocks | Stability | 7 days | Ping | Mobile | Upstreams | Registered | Geofeed | RPKI | Flags | Price | Payment | VPN ok | Reviews | Traffic | Hourly | KYC | IP change |\n")
-	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+	fmt.Fprintf(&b, "Subnets that changed in a day: %s.\n\n## Ranked: measures\n\n", strings.Join(changed, ", "))
+	b.WriteString("| Score | Hoster | Cities | Open | Blocks | Stability | 7 days | Ping | IX | Mobile | Abuse | Upstreams | Registered | Geofeed | RPKI | Flags |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range fit {
-		fmt.Fprintf(&b, "| %.0f | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
-			r.Score, r.link(), strings.Join(r.Countries, ", "), r.openCell(), r.blocksCell(), share(r.Stability),
-			percent(r.Trend7), r.Ping, r.Cut.cell(), upstreamCell(r.Upstreams), r.Registered.cell(),
-			r.Registered.geofeedCell(), cmp.Or(r.RPKI, "?"), r.Registered.flags(), r.priceCell(), r.payments(),
-			r.Guide.vpnCell(), r.Guide.reviewsCell(), r.Guide.trafficCell(), answer(r.Hourly), answer(r.KYC),
-			answer(r.IPChange))
+		fmt.Fprintf(&b, "| %.0f | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s |\n",
+			r.Score, r.link(), r.places(), r.openCell(), r.blocksCell(), share(r.Stability), percent(r.Trend7), r.Ping,
+			count(r.IXes), r.Cut.cell(), r.Abused, upstreamCell(r.Upstreams), r.Registered.cell(),
+			r.Registered.geofeedCell(), cmp.Or(r.RPKI, "?"), r.Registered.flags())
 	}
-	b.WriteString("\n## Not ranked\n\n| Hoster | Countries | Why | Open | Blocks | Mobile | Price | Payment | VPN ok | Reviews | Traffic |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
+	b.WriteString("\n## Ranked: terms\n\n| Score | Hoster | Price | Terms | Payment | Traffic | VPN ok | Unlock | Hardware | Reviews | Hourly | KYC | IP change |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+	for _, r := range fit {
+		fmt.Fprintf(&b, "| %.0f | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n",
+			r.Score, r.link(), r.priceCell(), r.Guide.termsCell(), r.payments(), r.Guide.trafficCell(), r.Guide.vpnCell(),
+			score100(r.Guide.unlock()), score100(r.Guide.hardware()), r.Guide.reviewsCell(), r.hourlyCell(),
+			answer(r.KYC), r.ipChangeCell())
+	}
+	b.WriteString("\n## Not ranked\n\n| Hoster | Countries | Why | Open | Blocks | Mobile | Price | Terms | Payment | Reviews |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range unfit {
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", r.link(),
+		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", r.link(),
 			strings.Join(r.Countries, ", "), r.unfit(), r.openCell(), r.blocksCell(), r.Cut.cell(), r.priceCell(),
-			r.payments(), r.Guide.vpnCell(), r.Guide.reviewsCell(), r.Guide.trafficCell())
+			r.Guide.termsCell(), r.payments(), r.Guide.reviewsCell())
 	}
 	return b.String()
+}
+
+// places are the cities in the countries, or the countries where the hoster names no city.
+func (r Row) places() string {
+	if len(r.Cities) == 0 {
+		return strings.Join(r.Countries, ", ")
+	}
+	return cell(strings.Join(r.Cities, ", "))
+}
+
+func count(n *int) string {
+	if n == nil {
+		return "?"
+	}
+	return fmt.Sprint(*n)
 }
 
 // openCell is the share of live addresses that open from Russia, of how many subnets measured of how many there.

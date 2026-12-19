@@ -33,8 +33,9 @@ const (
 // Row is Red Atlas's hoster with what was measured on its subnets in the countries that are not down: Measured is how
 // many Red Atlas has a verdict on of the Subnets /24 the hoster announces there, Open the sum of their open shares, Closed how many Red Atlas does not find open from
 // every Russian network, Blocked how many the Russian register holds and Both how many are both, Dropped whether
-// Spamhaus lists any, RPKI the verdict on the route of the first open one, Stability the hoster's worst day in a month,
-// Guide its HosterGuide entry. A nil field is a source that did not answer this run.
+// Spamhaus lists any, Abused how many hold an address FireHOL saw abusing in 30 days, IXes the exchanges their networks
+// have ports at, RPKI the verdict on the route of the first open one, Card what Red Atlas's card adds, Guide its
+// HosterGuide entry. A nil field is a source that did not answer this run.
 type Row struct {
 	Hoster
 	Score      float64       `json:"score,omitempty"`
@@ -46,8 +47,10 @@ type Row struct {
 	Blocked    int           `json:"rkn_blocked"`
 	Both       int           `json:"closed_and_blocked"`
 	Dropped    bool          `json:"spamhaus"`
+	Abused     int           `json:"abused"`
+	IXes       *int          `json:"exchanges"`
 	RPKI       string        `json:"rpki"`
-	Stability  *float64      `json:"stability30"`
+	Card
 	Guide      *Guide        `json:"hosterguide"`
 	Upstreams  []int         `json:"upstreams"`
 	Registered *Registration `json:"registered"`
@@ -105,15 +108,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Without HosterGuide its checks stay unknown for everyone.
+	// Without HosterGuide or PeeringDB their checks stay unknown for everyone.
 	gs, err := guides(ctx)
+	if err != nil {
+		log.Print(err)
+	}
+	ix, err := exchanges(ctx)
 	if err != nil {
 		log.Print(err)
 	}
 	// A copy: HosterGuide's entries are matched against every hoster Red Atlas lists.
 	picked := slices.DeleteFunc(slices.Clone(all), func(h Hoster) bool { return !h.candidate() })
 	rows := make([]Row, len(picked))
-	each(len(picked), 8, func(i int) { rows[i] = describe(ctx, picked[i], l) })
+	each(len(picked), 8, func(i int) { rows[i] = describe(ctx, picked[i], l, ix) })
 	for i := range rows {
 		if g := slices.IndexFunc(gs, func(g Guide) bool { return g.of(rows[i].Hoster) }); g >= 0 {
 			rows[i].Guide = &gs[g]
@@ -148,12 +155,12 @@ func main() {
 // describe measures the hoster on its subnets in the countries: how many open from Russia, who carries them, and
 // where three open ones are registered. A source down leaves the row unmeasured, and the table drops it. It drops a
 // hoster with too few subnets too, so nothing more is asked about one once that is known.
-func describe(ctx context.Context, h Hoster, l Lists) Row {
+func describe(ctx context.Context, h Hoster, l Lists, ix Exchanges) Row {
 	row := Row{Hoster: h, Page: "https://atlas.redline.ac" + h.URL}
-	if s, err := stability(ctx, h.ID); err != nil {
+	if c, err := atlasCard(ctx, h.ID); err != nil {
 		log.Printf("%s: %v", h.Name, err)
 	} else {
-		row.Stability = s
+		row.Card = c
 	}
 	subnets, err := atlasSubnets(ctx, h.ID)
 	if err != nil {
@@ -177,15 +184,17 @@ func describe(ctx context.Context, h Hoster, l Lists) Row {
 	}
 	row.Dropped = l.dropped(subnets)
 	for _, s := range subnets {
-		closed, blocked := s.Status != "open", s.in(l.blocked)
+		closed, blocked := s.Status != "open", l.blocked.holds(s)
 		row.Closed += b2i(closed)
 		row.Blocked += b2i(blocked)
 		row.Both += b2i(closed && blocked)
+		row.Abused += b2i(l.abuse.holds(s))
 		row.Open += s.openShare()
 		if s.Status == "open" && len(row.open) < 3 {
 			row.open = append(row.open, s.Net)
 		}
 	}
+	row.IXes = ix.at(asns(subnets))
 	if up, err := upstreams(ctx, asns(subnets)); err != nil {
 		log.Printf("%s: %v", h.Name, err)
 	} else {

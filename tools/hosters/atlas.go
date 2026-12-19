@@ -62,7 +62,8 @@ type Price struct {
 
 // Cut is Red Atlas's test of the hoster's addresses for a connection cut after 16 KB, per network it tried.
 type Cut struct {
-	HasCut bool `json:"has_cut"`
+	HasCut bool  `json:"has_cut"`
+	Last   int64 `json:"last"`
 	Nets   []struct {
 		Type     string `json:"type"`
 		Operator string `json:"operator"`
@@ -76,28 +77,45 @@ func (h Hoster) candidate() bool { return h.Abroad && slices.ContainsFunc(h.Coun
 
 func inCountries(c string) bool { return slices.Contains(countries, c) }
 
-// stability is the lowest daily share of the hoster's measured subnets that opened from Russia in Red Atlas's last 30
-// days, over all of its subnets: a ban wave shows in it after the week's trend has forgotten it.
-func stability(ctx context.Context, id string) (*float64, error) {
-	var card struct {
+// Card is what Red Atlas's hoster card adds to its list: the stability, the lowest daily share of the hoster's measured
+// subnets that opened from Russia in its last 30 days over all of its subnets, where a ban wave shows after the week's
+// trend has forgotten it; and the cities in the countries the hoster says it has.
+type Card struct {
+	Stability *float64 `json:"stability30"`
+	Cities    []string `json:"cities"`
+}
+
+func atlasCard(ctx context.Context, id string) (Card, error) {
+	var body struct {
 		History []struct {
 			Measured int `json:"measured"`
 			Open     int `json:"open"`
 		} `json:"history"`
+		Facts struct {
+			Locations []struct {
+				City    string `json:"city"`
+				Country string `json:"country"`
+			} `json:"locations"`
+		} `json:"facts"`
 	}
-	if err := atlasGet(ctx, "/hosters/"+id, &card); err != nil {
-		return nil, err
+	var c Card
+	if err := atlasGet(ctx, "/hosters/"+id, &body); err != nil {
+		return c, err
 	}
-	var lowest *float64
-	for _, day := range card.History {
+	for _, day := range body.History {
 		if day.Measured > 0 {
 			share := float64(day.Open) / float64(day.Measured)
-			if lowest == nil || share < *lowest {
-				lowest = &share
+			if c.Stability == nil || share < *c.Stability {
+				c.Stability = &share
 			}
 		}
 	}
-	return lowest, nil
+	for _, l := range body.Facts.Locations {
+		if inCountries(l.Country) {
+			c.Cities = append(c.Cities, l.City)
+		}
+	}
+	return c, nil
 }
 
 // cell is the 16 KB test per mobile operator: addresses cut of those tried.
@@ -118,6 +136,9 @@ func (c Cut) cell() string {
 	cells := make([]string, len(operators))
 	for i, o := range operators {
 		cells[i] = fmt.Sprintf("%s %d/%d", o, by[o].cut, by[o].tested)
+	}
+	if c.Last > 0 && len(cells) > 0 {
+		cells = append(cells, time.Unix(c.Last, 0).UTC().Format("02.01"))
 	}
 	return strings.Join(cells, ", ")
 }

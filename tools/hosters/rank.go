@@ -13,16 +13,21 @@ type check struct {
 	value  func(Row) *float64
 }
 
-// checks weigh first whether the hoster's subnets open from Russia at all and stay open, then the round trip and
-// loss; the rest share the remainder: where services place the users, the routing, the price and payment, and what
-// HosterGuide's users and verdicts add.
+// checks out of 100: 41 for opening from Russia and staying open, 16 for the path from Russia, 20 for how services see
+// the addresses, 6 for the routing, 17 for the hoster's terms and 5 for what its users and benchmarks say.
 var checks = []check{
-	{20, func(r Row) *float64 { return value(r.openShare()) }},
-	{10, func(r Row) *float64 { return value(r.clean()) }},
+	{18, func(r Row) *float64 { return value(r.openShare()) }},
+	{9, func(r Row) *float64 { return value(r.clean()) }},
 	{5, func(r Row) *float64 { return r.Stability }},
-	{10, func(r Row) *float64 { return lower(r.Ping.ms()) }},
-	{5, func(r Row) *float64 { return lower(r.Ping.loss()) }},
-	{5, func(r Row) *float64 { return r.Trend7 }},
+	{4, func(r Row) *float64 { return r.Trend7 }},
+	{8, func(r Row) *float64 { return lower(r.Ping.ms()) }},
+	{4, func(r Row) *float64 { return lower(r.Ping.loss()) }},
+	{4, func(r Row) *float64 {
+		if r.IXes == nil {
+			return nil
+		}
+		return value(float64(*r.IXes))
+	}},
 	{5, func(r Row) *float64 {
 		switch {
 		case r.Registered == nil:
@@ -34,20 +39,23 @@ var checks = []check{
 		}
 	}},
 	{5, func(r Row) *float64 { return r.Registered.located() }},
-	{5, func(r Row) *float64 {
+	{5, func(r Row) *float64 { return value(1 - float64(r.Abused)/float64(r.Measured)) }},
+	{5, func(r Row) *float64 { return r.Guide.unlock() }},
+	{3, func(r Row) *float64 {
 		if r.Upstreams == nil {
 			return nil
 		}
 		return value(float64(len(intoRussia(r.Upstreams))))
 	}},
-	{5, func(r Row) *float64 {
+	{3, func(r Row) *float64 {
 		return map[string]*float64{"valid": value(1), "unknown": value(0.5), "invalid": value(0)}[r.RPKI]
 	}},
 	{5, func(r Row) *float64 { return lower(r.price()) }},
-	{5, func(r Row) *float64 { return r.payable() }},
-	{5, func(r Row) *float64 { return r.Guide.vpnReady() }},
-	{5, func(r Row) *float64 { return r.Guide.reviews() }},
 	{5, func(r Row) *float64 { return r.Guide.traffic() }},
+	{3, func(r Row) *float64 { return r.payable() }},
+	{2, func(r Row) *float64 { return r.Guide.vpnReady() }},
+	{2, func(r Row) *float64 { return r.Guide.hardware() }},
+	{5, func(r Row) *float64 { return r.Guide.reviews() }},
 }
 
 // wilson is the lower end of the 95 % interval of a share measured n times, so a few measures weigh less than many.
