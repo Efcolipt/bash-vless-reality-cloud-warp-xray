@@ -36,11 +36,12 @@ join_node() {
   # The head adopts the node's inbounds on its next sync.
   for _ in {1..30}; do
     all="$(api GET inbounds/list)"
-    inbounds="$(jq -c --argjson node "$node_id" '[.[] | select(.nodeId == $node)]' <<<"$all")"
-    [[ "$(jq length <<<"$inbounds")" -lt "$expected" ]] || break
+    inbounds="$(jq -c --argjson node "$node_id" --argjson expected "$expected" \
+      '[.[] | select(.nodeId == $node)] | select(length >= $expected)' <<<"$all")"
+    [[ -z "$inbounds" ]] || break
     sleep 2
   done
-  [[ "$(jq length <<<"$inbounds")" -ge "$expected" ]] || die "The head has not adopted the node's inbounds."
+  [[ -n "$inbounds" ]] || die "The head has not adopted the node's inbounds."
   new_ids="$(jq -c 'map(.id)' <<<"$inbounds")"
   clients="$(api GET clients/list)"
   jq -r --argjson ids "$(shared_inbounds <<<"$clients")" --argjson by "$expected" \
@@ -51,12 +52,11 @@ join_node() {
   # XHTTP first: its few long connections pass where Vision's connection per request gets frozen; Hysteria2 last, as
   # mobile networks drop UDP. The head's copy hands out the node's IP: a domain makes TUN clients resolve it through
   # the tunnel they are building.
-  jq -c --arg address "$address" 'sort_by({xhttp: 1, tcp: 2, hysteria: 3}[.streamSettings.network] // 4) | to_entries[]
-    | .value + {shareAddrStrategy: "custom", shareAddr: $address, subSortIndex: (.key + 1)} | del(.clientStats)' \
-    <<<"$inbounds" |
-    while read -r inbound; do
-      api POST "inbounds/update/$(jq -r .id <<<"$inbound")" -H 'Content-Type: application/json' \
-        --data-binary @- <<<"$inbound" >/dev/null
+  jq -r --arg address "$address" 'sort_by({xhttp: 1, tcp: 2, hysteria: 3}[.streamSettings.network] // 4) | to_entries[]
+    | .value + {shareAddrStrategy: "custom", shareAddr: $address, subSortIndex: (.key + 1)} | del(.clientStats)
+    | "\(.id)\t\(.)"' <<<"$inbounds" |
+    while IFS=$'\t' read -r id inbound; do
+      api POST "inbounds/update/$id" -H 'Content-Type: application/json' --data-binary @- <<<"$inbound" >/dev/null
     done
   emails="$(jq -c --arg group "$users_group" '[.[] | select(.group == $group) | .email]' <<<"$clients")"
   if [[ "$emails" == "[]" ]]; then

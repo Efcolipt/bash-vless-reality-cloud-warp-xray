@@ -15,7 +15,7 @@
 #   install.sh watch-check | watch-logins                   what the watch timer and service run
 set -euo pipefail
 
-root="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+root="$(dirname "$(readlink -f "$0")")"
 source "$root/lib/system.sh"
 source "$root/lib/panel.sh"
 source "$root/lib/decoy.sh"
@@ -63,12 +63,12 @@ fi
 # just TCP 443, which looks like any HTTPS site; HEAD_IP leaves the panel to the head alone.
 install_node() {
   local mode="$1" domain="${2:?usage: install.sh $1 <domain> …}" peer="$3" public_key="${4:-}"
-  local tcp_ports=80 udp_ports="" hop_ports="" rules=()
+  local server_ip tcp_ports=80 udp_ports="" hop_ports="" rules=()
   require_root
   [[ "$mode" != exit ]] || require_ipv4 "$peer" "The bridge IP"
   [[ -z "${HEAD_IP:-}" ]] || require_ipv4 "$HEAD_IP" HEAD_IP
   [[ -z "${TELEGRAM_BOT_TOKEN:-}" || -n "${TELEGRAM_CHAT_ID:-}" ]] || die "Set TELEGRAM_CHAT_ID with TELEGRAM_BOT_TOKEN."
-  resolve_ipv4 "$domain" >/dev/null || die "$domain does not resolve: create its A record first."
+  server_ip="$(resolve_ipv4 "$domain")" || die "$domain does not resolve: create its A record first."
   install_packages "${base_packages[@]}"
   tune_kernel
   fit_memory
@@ -77,7 +77,7 @@ install_node() {
   install_decoy "$domain"
   pin_xray
   if [[ "$mode" == bridge ]]; then configure_bridge "$peer"; else configure_xray; fi
-  add_inbounds "$domain" "$mode"
+  add_inbounds "$domain" "$server_ip" "$mode"
   configure_subscription "$domain"
   schedule_geodata
   [[ "$mode" != bridge || -z "${TELEGRAM_BOT_TOKEN:-}" ]] || schedule_exit_check
@@ -158,25 +158,13 @@ case "${1:-}" in
     load_panel
     update_geodata
     ;;
-  check-exit)
-    load_panel
-    check_exit
-    ;;
+  check-exit) check_exit ;;
   join-node) join_node ;;
   drop-node) drop_node "${2:?usage: install.sh drop-node <name>}" ;;
   invite-bot) install_invite_bot ;;
-  run-invite-bot)
-    load_panel
-    run_invite_bot
-    ;;
+  run-invite-bot) run_invite_bot ;;
   watch) install_watch ;;
-  watch-check)
-    load_panel
-    watch_check
-    ;;
-  watch-logins)
-    load_panel
-    watch_logins
-    ;;
+  watch-check) watch_check ;;
+  watch-logins) watch_logins ;;
   *) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p}' "$0" >&2 && exit 1 ;;
 esac

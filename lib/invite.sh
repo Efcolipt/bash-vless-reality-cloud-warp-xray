@@ -1,8 +1,8 @@
 # Invite bot on the head: a person opens the shared link, presses Start and gets a personal subscription. The link,
 # t.me/<bot>?start=<code>, is the only gate. The new client gets a random name, the people's group with every shared
 # inbound, and the person's Telegram ID, so writing to the bot again returns the same subscription. Installing again
-# keeps the code; a new code takes deleting the env file first, and then the old
-# link stops giving out subscriptions while the given ones keep working.
+# keeps the code; a new code takes deleting the env file first, and then the old link stops giving out subscriptions
+# while the given ones keep working.
 
 invite_env=/etc/vpn-invite-bot.env
 invite_label="Моя подписка"
@@ -36,6 +36,7 @@ install_invite_bot() {
 # run_invite_bot: long-polls Telegram for private messages and answers each one.
 run_invite_bot() {
   local offset=0 updates settings id chat from text
+  load_panel
   # An assignment, not an argument: a panel that is not up yet ends the service, and systemd starts it again.
   settings="$(api POST setting/all)"
   set_subscription_base "$(panel_host)" "$settings"

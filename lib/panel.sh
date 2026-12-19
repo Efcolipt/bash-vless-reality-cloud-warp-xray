@@ -122,26 +122,28 @@ configure_bridge() {
   host_port="${rest#*@}"
   host_port="${host_port%%\?*}"
   query="${rest#*\?}"
-  query="${query%%#*}"
-  link_param() { tr '&' '\n' <<<"$query" | awk -F= -v key="$1" '$1 == key { print $2; exit }'; }
   exit_outbound="$(jq -nc --arg id "${rest%%@*}" --arg host "${host_port%:*}" --argjson port "${host_port##*:}" \
-    --arg flow "$(link_param flow)" --arg server_name "$(link_param sni)" --arg fingerprint "$(link_param fp)" \
-    --arg public_key "$(link_param pbk)" --arg short_id "$(link_param sid)" '{
-    tag: "exit",
-    protocol: "vless",
-    settings: { vnext: [{ address: $host, port: $port, users: [{ id: $id, encryption: "none", flow: $flow }] }] },
-    streamSettings: {
-      network: "tcp",
-      security: "reality",
-      realitySettings: {
-        serverName: $server_name,
-        fingerprint: (if $fingerprint == "" then "firefox" else $fingerprint end),
-        publicKey: $public_key,
-        shortId: $short_id,
-        spiderX: "/"
+    --arg query "${query%%#*}" '
+    ($query | split("&") | map(select(. != "") | split("=") | {key: .[0], value: .[1]}) | from_entries) as $params
+    | def param($key): $params[$key] // "";
+    {
+      tag: "exit",
+      protocol: "vless",
+      settings: {
+        vnext: [{ address: $host, port: $port, users: [{ id: $id, encryption: "none", flow: param("flow") }] }]
+      },
+      streamSettings: {
+        network: "tcp",
+        security: "reality",
+        realitySettings: {
+          serverName: param("sni"),
+          fingerprint: (param("fp") | if . == "" then "firefox" else . end),
+          publicKey: param("pbk"),
+          shortId: param("sid"),
+          spiderX: "/"
+        }
       }
-    }
-  }')"
+    }')"
   api POST xray/update --data-urlencode "xraySetting=$(jq -c --argjson exit "$exit_outbound" \
     --argjson russia_rules "$(russia_rules direct exit)" '
     .outbounds = [$exit] + .outbounds
@@ -155,13 +157,12 @@ configure_bridge() {
 # The client every install creates on its inbounds: the bridge's identity on an exit, the first person on a node.
 installer_client=admin
 
-# add_inbounds <domain> <node | exit | bridge>: inbounds that share one client "admin", all three on a node and
-# VLESS REALITY alone on an exit or a bridge; sets sub_id, its subscription ID.
+# add_inbounds <domain> <server ip> <node | exit | bridge>: inbounds that share one client "admin" and hand out the
+# server's IP, all three on a node and VLESS REALITY alone on an exit or a bridge; sets sub_id, its subscription ID.
 add_inbounds() {
-  local domain="$1" mode="$2" inbounds="VLESS REALITY $reality_port" server_ip flag uuid hysteria_auth
+  local domain="$1" server_ip="$2" mode="$3" inbounds="VLESS REALITY $reality_port" flag uuid hysteria_auth
   [[ "$mode" != node ]] || inbounds+=", XHTTP REALITY $xhttp_port, Hysteria2 $hysteria_port"
   log "Inbounds: $inbounds"
-  server_ip="$(resolve_ipv4 "$domain")"
   # Link names start with the flag of the country this server is in, as Cloudflare places it.
   flag="$(curl -fsS -m 15 https://www.cloudflare.com/cdn-cgi/trace | sed -n 's/^loc=//p' |
     jq -Rre 'select(test("^[A-Z]{2}$")) | explode | map(. + 127397) | implode')" ||
@@ -352,12 +353,12 @@ update_geodata() { api POST server/updateGeofile >/dev/null; }
 
 # share_address <old ip> <new ip>: moves every inbound that hands out the old IP in subscriptions.
 share_address() {
-  local old="$1" new="$2" inbound id
+  local old="$1" new="$2" id inbound remark
   api GET inbounds/list |
-    jq -c --arg old "$old" --arg new "$new" '.[] | select(.shareAddr == $old) | .shareAddr = $new' |
-    while read -r inbound; do
-      id="$(jq -r .id <<<"$inbound")"
-      api POST "inbounds/update/$id" -H 'Content-Type: application/json' --data "$inbound" >/dev/null
-      echo "inbound $id ($(jq -r .remark <<<"$inbound")): $old -> $new"
+    jq -r --arg old "$old" --arg new "$new" \
+      '.[] | select(.shareAddr == $old) | .shareAddr = $new | "\(.id)\t\(.)\t\(.remark)"' |
+    while IFS=$'\t' read -r id inbound remark; do
+      api POST "inbounds/update/$id" -H 'Content-Type: application/json' --data-binary @- <<<"$inbound" >/dev/null
+      echo "inbound $id ($remark): $old -> $new"
     done
 }
