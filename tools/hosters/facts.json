@@ -1,5 +1,30 @@
 [
   {
+    "id": "adminvps",
+    "name": "AdminVPS",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": true,
+      "other": "YooMoney, foreign cards",
+      "source": "https://adminvps.ru"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Publishes guides to install 3x-ui, Amnezia, WireGuard",
+      "source": "https://adminvps.ru"
+    }
+  },
+  {
     "id": "akenai",
     "name": "Akenai",
     "checked": "2026-12-19",
@@ -23,6 +48,77 @@
     "ip_change": null,
     "hourly": null,
     "vpn_allowed": null
+  },
+  {
+    "id": "alfahost",
+    "name": "Alfahost",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": null,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": true,
+      "other": "Russian bank cards restored",
+      "source": "https://alfahost.io"
+    },
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "IP replacement possible, old IP quarantined 30 days; price not read",
+      "source": "https://alfahost.io"
+    },
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "'Хостинг активно используется для VPN-проектов'",
+      "source": "https://alfahost.io"
+    }
+  },
+  {
+    "id": "alsycon",
+    "name": "Alsycon",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 6,
+      "currency": "EUR",
+      "plan": "2 GB",
+      "vcpu": 1,
+      "ram_gb": 2,
+      "traffic": "unmetered",
+      "port": "1 Gbps",
+      "location": "NL",
+      "source": "https://alsycon.nl"
+    },
+    "traffic": {
+      "policy": "channel_cap",
+      "note": "1 Gbps unmetered, 1 dedicated IPv4",
+      "source": "https://alsycon.nl"
+    },
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "anwhale",
+    "name": "Anwhale Cloud",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": false,
+      "quote": "Bans public VPN/proxy services for unlimited audience, TOR exit, mining",
+      "source": "https://anwhale.cloud/"
+    }
   },
   {
     "id": "astravps",
@@ -57,6 +153,103 @@
     },
     "hourly": null,
     "vpn_allowed": null
+  },
+  {
+    "id": "aurologic",
+    "name": "aurologic",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": {
+      "required": true,
+      "note": "Payment on invoice approved only after KYC verification",
+      "source": "https://aurologic.com/legal/tos/"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "cherry",
+    "name": "Cherry Servers",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": true,
+      "crypto": true,
+      "crypto_note": "coins not listed",
+      "sbp": null,
+      "card_ru": null,
+      "other": "20+ methods",
+      "source": "https://www.cherryservers.com/pricing"
+    },
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "Floating IP page; price not read",
+      "source": "https://www.cherryservers.com/network/floating-ip"
+    },
+    "hourly": {
+      "value": true,
+      "source": "https://www.cherryservers.com/pricing"
+    },
+    "vpn_allowed": null
+  },
+  {
+    "id": "clouvider",
+    "name": "Clouvider",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Public/commercial VPN banned without consent; Tor exit banned",
+      "source": "https://www.clouvider.com"
+    }
+  },
+  {
+    "id": "datacheap",
+    "name": "DataCheap",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": true,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": true,
+      "card_ru": true,
+      "other": "bank transfer, Tinkoff, Sber",
+      "source": "https://datacheap.ru/about/payments/"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "datagio",
+    "name": "Datagio",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": false,
+      "quote": "Bans 'протоколов обфускации, маскировки, проксирования или туннелирования трафика'",
+      "source": "https://datagio.net"
+    }
   },
   {
     "id": "dhost",
@@ -101,6 +294,59 @@
     }
   },
   {
+    "id": "doubleservers",
+    "name": "Doubleservers",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "personal only: 'публичные прокси и VPN-сервисы' banned; 'VPN для личного использования допускается'",
+      "source": "https://doubleservers.com"
+    }
+  },
+  {
+    "id": "expresshost",
+    "name": "ExpressHost",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 3.14,
+      "currency": "USD",
+      "plan": "DE-R9-1 (30 days)",
+      "vcpu": 1,
+      "ram_gb": 2,
+      "traffic": null,
+      "port": "25 Gbit/s",
+      "location": "DE",
+      "source": "https://express.host/tariffs"
+    },
+    "traffic": null,
+    "payment": null,
+    "kyc": {
+      "required": false,
+      "note": "'Без регистрации и верификаций'",
+      "source": "https://express.host/"
+    },
+    "ip_change": {
+      "available": true,
+      "price": "Add IP button; IP change via API; price not read",
+      "source": "https://express.host/ip-addresses"
+    },
+    "hourly": {
+      "value": false,
+      "source": "https://express.host/tariffs"
+    },
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Markets 'Личный VPN'; /24 blocks for VPN services",
+      "source": "https://express.host/ip-addresses"
+    }
+  },
+  {
     "id": "forestsnet",
     "name": "ForestsNet Cloud",
     "checked": "2026-12-19",
@@ -134,6 +380,101 @@
       "note": "Terms: company may request KYC",
       "source": "https://forestsnet.cloud/legal/terms"
     },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "fourvps",
+    "name": "4VPS",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": {
+      "value": true,
+      "source": "https://4vps.su/"
+    },
+    "vpn_allowed": null
+  },
+  {
+    "id": "gthost",
+    "name": "GTHost",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": {
+      "required": false,
+      "note": "May request identity info/photo ID of card owner to prevent fraud",
+      "source": "https://gthost.com"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "h2nexus",
+    "name": "H2Nexus",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": {
+      "required": true,
+      "note": "Company may require account/identity/payment verification",
+      "source": "https://h2.nexus/"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "hiphosting",
+    "name": "Hip Hosting",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 3,
+      "currency": "USD",
+      "plan": "Ubuntu VPS",
+      "vcpu": 1,
+      "ram_gb": 1,
+      "traffic": null,
+      "port": "200 Mbps",
+      "location": null,
+      "source": "https://hip.hosting"
+    },
+    "traffic": null,
+    "payment": null,
+    "kyc": {
+      "required": null,
+      "note": "May ask to verify identity after abuse",
+      "source": "https://hip.hosting"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "hnielsen",
+    "name": "hostingby.design",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 5,
+      "currency": "EUR",
+      "plan": "4vCPU 6GB",
+      "vcpu": 4,
+      "ram_gb": 6,
+      "traffic": null,
+      "port": "10Gbit shared",
+      "location": "NL",
+      "source": "https://hostingby.design"
+    },
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
     "ip_change": null,
     "hourly": null,
     "vpn_allowed": null
@@ -233,6 +574,54 @@
     "vpn_allowed": null
   },
   {
+    "id": "hostzealot",
+    "name": "HostZealot",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "'over 50 payment methods, including cryptocurrencies'",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://www.hostzealot.com/"
+    },
+    "kyc": {
+      "required": true,
+      "note": "'after the payment and KYC procedures are completed'",
+      "source": "https://www.hostzealot.com/vps"
+    },
+    "ip_change": {
+      "available": true,
+      "price": "Additional IP addresses from EUR 4",
+      "source": "https://www.hostzealot.com/vps"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "intercolo",
+    "name": "intercolo",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "'Extra IPv4' option; price not read",
+      "source": "https://intercolo.de"
+    },
+    "hourly": {
+      "value": true,
+      "source": "https://intercolo.de"
+    },
+    "vpn_allowed": null
+  },
+  {
     "id": "itgarage",
     "name": "it-garage",
     "checked": "2026-12-19",
@@ -250,6 +639,37 @@
       "value": true,
       "quote": "Использование VPN для личных, некоммерческих целей допускается (commercial VPN banned)",
       "source": "https://it-garage.pro/aup"
+    }
+  },
+  {
+    "id": "kamatera",
+    "name": "Kamatera",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": {
+      "value": true,
+      "source": "https://kamatera.com"
+    },
+    "vpn_allowed": null
+  },
+  {
+    "id": "kimaro",
+    "name": "Kimaro",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": false,
+      "quote": "Bans protocols for obfuscation/masking/proxying/tunnelling",
+      "source": "https://kimaro.ru"
     }
   },
   {
@@ -277,6 +697,148 @@
       "available": true,
       "price": "additional IPv4 available; price not found",
       "source": "https://kvmka.com"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "kyonix",
+    "name": "Kyonix",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "Heleket, Crypto Bot, xRocket",
+      "sbp": null,
+      "card_ru": true,
+      "other": "Stripe (intl cards), T-Kassa (CIS cards), Lolzteam; 3.5% fee",
+      "source": "https://kyonix.com/ru/payment-methods"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "landvps",
+    "name": "LandVPS",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "'20+ methods incl. cryptocurrency', Stripe",
+      "sbp": null,
+      "card_ru": null,
+      "other": "Stripe, bank transfer",
+      "source": "https://landvps.ru/pricing/"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "personal only: 'Запрещено размещение open proxy, open VPN, других общедоступных сервисов'",
+      "source": "https://landvps.ru/legal/terms-of-service/"
+    }
+  },
+  {
+    "id": "layer7",
+    "name": "Layer7",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": {
+      "policy": "hard_cap",
+      "note": "50 TB incl. + up to 300 TB extra",
+      "source": "https://layer7.net/cloud-server"
+    },
+    "payment": {
+      "card": true,
+      "paypal": true,
+      "crypto": true,
+      "crypto_note": "coins not listed",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://layer7.net/"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "leaseweb",
+    "name": "Leaseweb",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": {
+      "required": true,
+      "note": "Legal page lists 'KYC Customer Verification'",
+      "source": "https://www.leaseweb.com/en/about-us/legal"
+    },
+    "ip_change": {
+      "available": true,
+      "price": "Floating IP EUR 5.40/mo NL/DE (for Leaseweb servers)",
+      "source": "https://www.leaseweb.com/en/products-services/network/floating-ip"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "likevps",
+    "name": "LikeVPS",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "coins not listed",
+      "sbp": true,
+      "card_ru": true,
+      "other": "Mir and world cards",
+      "source": "https://likevps.net"
+    },
+    "kyc": {
+      "required": null,
+      "note": "Company may require identification (clause 5.4)",
+      "source": "https://likevps.net"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "melbicom",
+    "name": "Melbicom",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 3.9,
+      "currency": "EUR",
+      "plan": "VDS-1-SSD-AMS",
+      "vcpu": 1,
+      "ram_gb": 2,
+      "traffic": null,
+      "port": null,
+      "location": "NL",
+      "source": "https://www.melbicom.net/virtualserver/"
+    },
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "'Extra IPs' option and IP replacement FAQ; price not read",
+      "source": "https://www.melbicom.net/virtualserver/"
     },
     "hourly": null,
     "vpn_allowed": null
@@ -315,6 +877,61 @@
     }
   },
   {
+    "id": "misaka",
+    "name": "Misaka",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "'You may use our services to run your own VPN service or Tor Relay'; open/anonymous proxy banned",
+      "source": "https://docs.misaka.io/legal/abuse"
+    }
+  },
+  {
+    "id": "mivocloud",
+    "name": "MivoCloud",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 5.1,
+      "currency": "EUR",
+      "plan": "N1",
+      "vcpu": 1,
+      "ram_gb": 2,
+      "traffic": "2 TB*",
+      "port": "1 Gbps",
+      "location": null,
+      "source": "https://mivocloud.com"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://mivocloud.com"
+    },
+    "kyc": {
+      "required": null,
+      "note": "May request ID and proof of address at any time",
+      "source": "https://mivocloud.com"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": false,
+      "quote": "Open proxies/anonymization services need prior written approval; Tor exit banned",
+      "source": "https://mivocloud.com"
+    }
+  },
+  {
     "id": "mvps",
     "name": "Mvps",
     "checked": "2026-12-19",
@@ -334,6 +951,146 @@
     "ip_change": null,
     "hourly": null,
     "vpn_allowed": null
+  },
+  {
+    "id": "nforce",
+    "name": "NForce",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 12,
+      "currency": "EUR",
+      "plan": "Cloud Hosting Bronze",
+      "vcpu": null,
+      "ram_gb": null,
+      "traffic": null,
+      "port": null,
+      "location": null,
+      "source": "https://www.nforce.com/Cloud-Hosting/2"
+    },
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "nktele",
+    "name": "NKtelecom",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": true,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://nktele.com"
+    },
+    "kyc": {
+      "required": false,
+      "note": "May request passport/ID copy; not mandatory",
+      "source": "https://nktele.com"
+    },
+    "ip_change": {
+      "available": true,
+      "price": "Up to 4 extra IPv4 (5 total); price not read",
+      "source": "https://nktele.com"
+    },
+    "hourly": null,
+    "vpn_allowed": {
+      "value": false,
+      "quote": "AUP bans 'open and private proxy programs (like TOR, 3proxy etc.)'",
+      "source": "https://nktele.com"
+    }
+  },
+  {
+    "id": "notbad",
+    "name": "Notbad",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 4,
+      "currency": "USD",
+      "plan": "START",
+      "vcpu": null,
+      "ram_gb": null,
+      "traffic": null,
+      "port": "100 Mbit/s",
+      "location": "any",
+      "source": "https://notbad.cloud"
+    },
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "coins not listed",
+      "sbp": true,
+      "card_ru": true,
+      "other": null,
+      "source": "https://notbad.cloud"
+    },
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "Self-service IP change; extra IP USD 2/mo",
+      "source": "https://notbad.cloud"
+    },
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Markets 'VPN для команды'",
+      "source": "https://notbad.cloud"
+    }
+  },
+  {
+    "id": "novoserve",
+    "name": "NovoServe",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": {
+      "required": null,
+      "note": "KB has a KYC/KYB question; answer not read",
+      "source": "https://novoserve.com/knowledge-base"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "'Acceptable Use Policy (AUP) does not contain specific restrictions on VPN traffic' (dedicated servers)",
+      "source": "https://novoserve.com/knowledge-base/can-i-host-a-vpn-service-or-vpn-platform-on-novoserve-dedicated-servers"
+    }
+  },
+  {
+    "id": "nuxt",
+    "name": "nuxt",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 209,
+      "currency": "RUB",
+      "plan": "1 GB",
+      "vcpu": null,
+      "ram_gb": 1,
+      "traffic": null,
+      "port": "100 Mbit/s",
+      "location": null,
+      "source": "https://nuxt.cloud/ru/virtual-servers"
+    },
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "personal only: forbids 'коммерческих VPN-сервисов, включая платный, публичный или массовый доступ'",
+      "source": "https://nuxt.cloud/ru/legal/terms"
+    }
   },
   {
     "id": "oblako",
@@ -385,6 +1142,178 @@
     }
   },
   {
+    "id": "ovh",
+    "name": "OVHcloud",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 4.54,
+      "currency": "USD",
+      "plan": "VPS-1 (2027)",
+      "vcpu": null,
+      "ram_gb": null,
+      "traffic": "unlimited",
+      "port": "500 Mbps",
+      "location": null,
+      "source": "https://www.ovhcloud.com"
+    },
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "phylex",
+    "name": "Phylex",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 3.49,
+      "currency": "EUR",
+      "plan": "AER 1 (shown Sold Out)",
+      "vcpu": 2,
+      "ram_gb": 4,
+      "traffic": "fair use",
+      "port": "<=1 Gbps",
+      "location": "NL",
+      "source": "https://phylex.net/kvm-servers/epyc-7402p"
+    },
+    "traffic": {
+      "policy": "fair_use",
+      "note": "'<= 1 Gbps - Fair Use'",
+      "source": "https://phylex.net/kvm-servers/epyc-7402p"
+    },
+    "payment": null,
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "Extra IPv4 can be added; /30 subnet offered; price not read",
+      "source": "https://phylex.net/ip-subnets"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "pirs",
+    "name": "Pirs.host",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 349,
+      "currency": "RUB",
+      "plan": "Мини",
+      "vcpu": 1,
+      "ram_gb": 1,
+      "traffic": "10 TB",
+      "port": "250 Mbit/s",
+      "location": "any",
+      "source": "https://pirs.host"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": null,
+      "sbp": true,
+      "card_ru": null,
+      "other": "foreign card, SBP, crypto",
+      "source": "https://pirs.host"
+    },
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "Up to 4 extra IPv4, RUB 199/month each",
+      "source": "https://pirs.host"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "play2go",
+    "name": "Play2Go",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Proxy/VPN banned on GAMING-FREE and CODING tiers, otherwise not banned",
+      "source": "https://play2go.cloud/user-agreement"
+    }
+  },
+  {
+    "id": "redhost",
+    "name": "Red Host (наш хостинг)",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 490,
+      "currency": "RUB",
+      "plan": "Старт",
+      "vcpu": 1,
+      "ram_gb": 2,
+      "traffic": null,
+      "port": "1 Gbit/s",
+      "location": "any",
+      "source": "https://host.redline.ac/"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "coins not listed",
+      "sbp": true,
+      "card_ru": null,
+      "other": null,
+      "source": "https://host.redline.ac/"
+    },
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "IP replacement paid; up to 3 extra IPv4 at RUB 300/month",
+      "source": "https://host.redline.ac/"
+    },
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Has 'VPS для VPN' page",
+      "source": "https://host.redline.ac/"
+    }
+  },
+  {
+    "id": "royalehosting",
+    "name": "RoyaleHosting",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 5,
+      "currency": "EUR",
+      "plan": "VPS 2GB",
+      "vcpu": 1,
+      "ram_gb": 2,
+      "traffic": "from 25 TB/mo",
+      "port": "1 Gbps",
+      "location": "NL",
+      "source": "https://royalehosting.net/store/vps"
+    },
+    "traffic": {
+      "policy": "fair_use",
+      "note": "From 25 TB transfer/month; fair use policy page",
+      "source": "https://royalehosting.net/store/vps"
+    },
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "abuse policy: customers 'such as downstream networks, VPN providers, or hosting companies'",
+      "source": "https://royalehosting.net/legal/reporting-abuse"
+    }
+  },
+  {
     "id": "serva",
     "name": "Serva",
     "checked": "2026-12-19",
@@ -419,6 +1348,130 @@
     "vpn_allowed": null
   },
   {
+    "id": "server",
+    "name": "Server",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 8.2,
+      "currency": "USD",
+      "plan": "Shared Standard 3 vCPU",
+      "vcpu": 3,
+      "ram_gb": 4,
+      "traffic": "5 TB",
+      "port": null,
+      "location": null,
+      "source": "https://server.net/vps-server"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": null,
+      "other": "Debit card, direct debit, bank transfer",
+      "source": "https://server.net/terms-and-conditions"
+    },
+    "kyc": {
+      "required": true,
+      "note": "Terms have a 'KYC Verification' clause",
+      "source": "https://server.net/terms-and-conditions"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "no public/commercial VPN or proxy except colo/IP transit; Tor exit banned",
+      "source": "https://server.net/terms-and-conditions"
+    }
+  },
+  {
+    "id": "serverion",
+    "name": "Serverion",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": true,
+      "crypto": true,
+      "crypto_note": "coins not listed; deposits non-refundable",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://www.serverion.com/"
+    },
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "VPS Extra IPv4 EUR 2/month",
+      "source": "https://www.serverion.com/"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "servers",
+    "name": "Servers",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 9.99,
+      "currency": "EUR",
+      "plan": "Anonymous ARM VPS",
+      "vcpu": null,
+      "ram_gb": null,
+      "traffic": "20 TB out, in unlimited",
+      "port": null,
+      "location": null,
+      "source": "https://servers.guru"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": true,
+      "crypto": true,
+      "crypto_note": "Bitcoin, Monero, Litecoin, Ethereum, USDT, BCH, Tron",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://servers.guru"
+    },
+    "kyc": {
+      "required": false,
+      "note": "'no KYC, instant setup, 50+ crypto payments'",
+      "source": "https://servers.guru"
+    },
+    "ip_change": {
+      "available": true,
+      "price": "Extra IPv4 EUR 4.50/mo",
+      "source": "https://servers.guru"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "servhost",
+    "name": "Serv.host",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": true,
+      "other": "Russian and foreign cards",
+      "source": "https://serv.host"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
     "id": "snel",
     "name": "Snel.com",
     "checked": "2026-12-19",
@@ -440,6 +1493,52 @@
       "price": "EUR 2.99 for 1 IPv4",
       "source": "https://www.snel.com/vps/"
     },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "snowcore",
+    "name": "Snowcore",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "Bitcoin, Litecoin and others",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://snowcore.io"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "'Offshore KVM VPS in the Netherlands. IPTV allowed, VPN allowed.'",
+      "source": "https://snowcore.io"
+    }
+  },
+  {
+    "id": "soulful",
+    "name": "Soulful Host",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://soulful.host"
+    },
+    "kyc": null,
+    "ip_change": null,
     "hourly": null,
     "vpn_allowed": null
   },
@@ -474,6 +1573,25 @@
     "vpn_allowed": null
   },
   {
+    "id": "timeweb",
+    "name": "Timeweb Cloud",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "Extra IPs orderable in panel; price not read",
+      "source": "https://timeweb.cloud"
+    },
+    "hourly": {
+      "value": true,
+      "source": "https://timeweb.cloud"
+    },
+    "vpn_allowed": null
+  },
+  {
     "id": "turtleguard",
     "name": "TurtleGuard",
     "checked": "2026-12-19",
@@ -503,6 +1621,245 @@
     }
   },
   {
+    "id": "vdsina",
+    "name": "VDSina",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": {
+      "policy": "hard_cap",
+      "note": "64 TB incl., excess USD 2.25/TB, 10 Gbit port",
+      "source": "https://www.vdsina.com/pricing"
+    },
+    "payment": null,
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "Up to 2 additional IPv4 (price not read)",
+      "source": "https://www.vdsina.com/pricing"
+    },
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Offers one-click 3X-UI, Outline, WireGuard, IPsec, OpenVPN, 3proxy, MTProxy",
+      "source": "https://www.vdsina.com/pricing"
+    }
+  },
+  {
+    "id": "veesp",
+    "name": "Veesp",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 5,
+      "currency": "EUR",
+      "plan": "VM 1",
+      "vcpu": 1,
+      "ram_gb": 1,
+      "traffic": "unlimited",
+      "port": "1 Gbit",
+      "location": "NL",
+      "source": "https://veesp.com/products/vps/"
+    },
+    "traffic": {
+      "policy": "channel_cap",
+      "note": "Traffic unlimited, 1 Gbit port",
+      "source": "https://veesp.com/products/vps/"
+    },
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "coins not listed",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://veesp.com/terms/"
+    },
+    "kyc": {
+      "required": false,
+      "note": "'Passports/apostilles are not required by default; verification is minimal'",
+      "source": "https://veesp.com/terms/"
+    },
+    "ip_change": {
+      "available": true,
+      "price": "FAQ: multiple IPv4 per VPS supported; price not read",
+      "source": "https://veesp.com/products/vps/"
+    },
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "vps1",
+    "name": "Vps1",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 7.1,
+      "currency": "USD",
+      "plan": "cheapest KVM VPS",
+      "vcpu": null,
+      "ram_gb": null,
+      "traffic": null,
+      "port": null,
+      "location": "any",
+      "source": "https://vps.one/pricing"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "coins not listed",
+      "sbp": null,
+      "card_ru": null,
+      "other": "WebMoney",
+      "source": "https://vps.one/pricing"
+    },
+    "kyc": {
+      "required": false,
+      "note": "Not by default; admin may request passport copies",
+      "source": "https://vps.one/terms-of-service"
+    },
+    "ip_change": null,
+    "hourly": {
+      "value": null,
+      "source": "https://vps.one/pricing"
+    },
+    "vpn_allowed": {
+      "value": true,
+      "quote": "Markets 'VPS for VPN Server'; proxy checkers, port scanners banned",
+      "source": "https://vps.one/kvm-vps"
+    }
+  },
+  {
+    "id": "vpslab",
+    "name": "VPSLab",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 9.99,
+      "currency": "EUR",
+      "plan": "30 GB NVMe",
+      "vcpu": null,
+      "ram_gb": null,
+      "traffic": "10 TB",
+      "port": "10 Gbit",
+      "location": null,
+      "source": "https://vpslab.cloud"
+    },
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "BTC, XMR, ETH, USDT",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://vpslab.cloud"
+    },
+    "kyc": {
+      "required": false,
+      "note": "'strict no-KYC, no-log policy'",
+      "source": "https://vpslab.cloud"
+    },
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": false,
+      "quote": "Prohibited software list includes 'Proxy Server'",
+      "source": "https://vpslab.cloud"
+    }
+  },
+  {
+    "id": "vpspay",
+    "name": "VPSPay",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": null,
+      "crypto": true,
+      "crypto_note": "'Оплата криптой' or LZT balance",
+      "sbp": null,
+      "card_ru": null,
+      "other": null,
+      "source": "https://vpspay.cloud/vps"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "personal only: 'исключительно для личного использования'; no third-party/resale",
+      "source": "https://vpspay.cloud/pages/terms-of-service"
+    }
+  },
+  {
+    "id": "waicore",
+    "name": "Waicore",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 6,
+      "currency": "EUR",
+      "plan": "cheapest 'from' (DE/FI/PL)",
+      "vcpu": null,
+      "ram_gb": null,
+      "traffic": null,
+      "port": null,
+      "location": "any",
+      "source": "https://waicore.com/ru/prices"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": null,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": null,
+      "card_ru": null,
+      "other": "Bank cards with auto-renew",
+      "source": "https://waicore.com/ru/faq"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "wcloud",
+    "name": "WCloud",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": {
+      "value": true,
+      "quote": "VPN/proxy allowed; public VPN services and obfuscation to evade blocks banned",
+      "source": "https://wcloud.host"
+    }
+  },
+  {
+    "id": "weyro",
+    "name": "Weyro",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": null,
+    "kyc": null,
+    "ip_change": null,
+    "hourly": {
+      "value": true,
+      "source": "https://weyro.net"
+    },
+    "vpn_allowed": {
+      "value": true,
+      "quote": "'Designed for high-throughput workloads such as VPN, proxies, CDN'",
+      "source": "https://weyro.net"
+    }
+  },
+  {
     "id": "worldstream",
     "name": "Worldstream",
     "checked": "2026-12-19",
@@ -521,6 +1878,65 @@
     "kyc": null,
     "ip_change": null,
     "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "xorek",
+    "name": "Xorek",
+    "checked": "2026-12-19",
+    "price": null,
+    "traffic": null,
+    "payment": {
+      "card": null,
+      "paypal": null,
+      "crypto": null,
+      "crypto_note": null,
+      "sbp": true,
+      "card_ru": true,
+      "other": "Mir card, SBP",
+      "source": "https://xorek.cloud/ru"
+    },
+    "kyc": null,
+    "ip_change": null,
+    "hourly": null,
+    "vpn_allowed": null
+  },
+  {
+    "id": "yottasrc",
+    "name": "YottaSrc",
+    "checked": "2026-12-19",
+    "price": {
+      "amount": 2.75,
+      "currency": "EUR",
+      "plan": "VPS YTA 1",
+      "vcpu": 1,
+      "ram_gb": 2,
+      "traffic": "25 TB",
+      "port": "1 Gbit/s",
+      "location": "any",
+      "source": "https://yottasrc.com/vps/"
+    },
+    "traffic": null,
+    "payment": {
+      "card": true,
+      "paypal": true,
+      "crypto": true,
+      "crypto_note": "Binance, Coinbase (coins not listed)",
+      "sbp": true,
+      "card_ru": null,
+      "other": "AliPay, Google Pay, Apple Pay, Revolut Pay",
+      "source": "https://yottasrc.com/payment-methods/"
+    },
+    "kyc": null,
+    "ip_change": {
+      "available": true,
+      "price": "'IP Management/Change IP' invoices exist; price not shown",
+      "source": "https://yottasrc.com/terms-conditions"
+    },
+    "hourly": {
+      "value": true,
+      "source": "https://yottasrc.com/vps/"
+    },
     "vpn_allowed": null
   }
 ]
