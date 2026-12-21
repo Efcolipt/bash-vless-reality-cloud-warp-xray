@@ -99,7 +99,12 @@ curl() {
       fi
       ;;
     https://atlas.redline.ac/api/v1/ip/203.0.113.5) echo '{"subnet":{"net":"203.0.113.0","status":"partial","hoster_id":"h1"}}' ;;
-    "https://atlas.redline.ac/api/v1/stream?hoster=h1") printf '%s\n' "$atlas_stream" ;;
+    # The stream is served once; the next connect fails, which ends stream_atlas.
+    "https://atlas.redline.ac/api/v1/stream?hoster=h1")
+      [[ ! -e "$work/streamed" ]] || return 22
+      : >"$work/streamed"
+      printf '%s\n' "$atlas_stream"
+      ;;
     https://atlas.redline.ac/api/v1/ip/203.0.113.9) [[ -z "$atlas_down" ]] && echo '{"subnet":null}' ;;
     https://atlas.redline.ac/api/v1/hosters)
       echo '{"hosters":[{"id":"h2","name":"Other","cut":{"has_cut":false}},{"id":"h1","name":"Hoster One",
@@ -199,7 +204,7 @@ data: {"net":"198.51.100.0","was_text":"a","status_text":"b"}
 event: change
 data: {"net":"203.0.113.0","was_text":"Открывается из России","status_text":"Закрыты отдельные адреса"}'
 : >"$work/told"
-stream_atlas h1 '[{"net":"203.0.113.0","hoster":"h1","node":"de02"}]'
+stream_atlas h1 '[{"net":"203.0.113.0","hoster":"h1","node":"de02"}]' || :
 equal "the subnet's change" "🛰 <b>de02</b> · Red Atlas: Открывается из России → Закрыты отдельные адреса" "$(<"$work/text")"
 equal "told once to each admin" 2 "$(wc -l <"$work/told")"
 
