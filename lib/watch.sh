@@ -370,7 +370,8 @@ ping_from_russia() {
 }
 
 # watch_atlas: Red Atlas's confirmed status changes of the exits' subnets as they happen, from its event stream for each
-# exit's hoster; one stream ending, or Red Atlas not answering, ends the service, and systemd starts it again.
+# exit's hoster; a stream Red Atlas closes is opened again at once, and one that fails, or Red Atlas not answering,
+# ends the service, and systemd starts it again.
 watch_atlas() {
   local subnets hosters hoster
   load_panel
@@ -391,19 +392,22 @@ watch_atlas() {
 atlas_subnet() { curl -fsS -m 30 "$atlas_api/ip/$1" | jq -c .subnet; }
 
 # stream_atlas <hoster> <subnets>: tells the admins of every change event for one of the subnets in the hoster's stream;
-# only a change's data is read, the summaries and fresh checks between them are not.
+# only a change's data is read, the summaries and fresh checks between them are not. Red Atlas closes a stream every
+# few minutes: a clean close is followed at once, a failed connect returns.
 stream_atlas() {
   local line event="" text
-  curl -fsSN "$atlas_api/stream?hoster=$1" | while read -r line; do
-    case "$line" in
-      "event: "*) event="${line#event: }" ;;
-      "data: "*)
-        [[ "$event" == change ]] || continue
-        text="$(jq -r --argjson subnets "$2" '. as $e | first($subnets[] | select(.net == $e.net))
-          | "🛰 <b>\(.node | @html)</b> · Red Atlas: \($e.was_text | @html) → \($e.status_text | @html)"' <<<"${line#data: }")"
-        [[ -z "$text" ]] || tell_admins "$(api POST setting/all)" "$text" || :
-        ;;
-    esac
+  while :; do
+    curl -fsSN "$atlas_api/stream?hoster=$1" | while read -r line; do
+      case "$line" in
+        "event: "*) event="${line#event: }" ;;
+        "data: "*)
+          [[ "$event" == change ]] || continue
+          text="$(jq -r --argjson subnets "$2" '. as $e | first($subnets[] | select(.net == $e.net))
+            | "🛰 <b>\(.node | @html)</b> · Red Atlas: \($e.was_text | @html) → \($e.status_text | @html)"' <<<"${line#data: }")"
+          [[ -z "$text" ]] || tell_admins "$(api POST setting/all)" "$text" || :
+          ;;
+      esac
+    done || return
   done
 }
 
